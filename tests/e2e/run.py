@@ -244,8 +244,9 @@ def tests():
     status, text, _ = panel.post("/welcome", host=HOST, mode="split")
     check("the setup ends at the device list", status == 200 and "The VPN is running" in text)
     Panel.trusted = True
+    check("the panel now has a certificate for its own name", wait_for("nginx to take it", Panel.up))
     panel = Panel()
-    check("the panel now has a certificate for its own name", panel.login("admin", password.group(1)))
+    panel.login("admin", password.group(1))
     chinese = Panel("zh-CN,zh;q=0.9")
     check("a Chinese browser gets Chinese", 'lang="zh-CN"' in chinese.get("/login")[1] and "登录" in chinese.get("/login")[1])
     chinese.get("/language/en?next=/login")
