@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The panel with invented data: for working on templates and for the screenshots in the README.
 
-    python3 tools/demo.py [port]        then open http://localhost:5000, log in as admin / demo-password
+    python3 tools/demo.py [port]        then open http://localhost:5086, log in as admin / demo-password
 
 Needs Flask, and Babel or gettext for other languages than English. No VPN, no root.
 """
@@ -113,9 +113,10 @@ if __name__ == "__main__":
     compile_translations()
     admin.machine = lambda: MACHINE
     app = create_app(DirectAgent(build_engine()))
+    app.config["SESSION_COOKIE_SECURE"] = False         # there is no https here, and Safari insists
     app.accounts.update("admin", name="Alex", last_login=now - 400, last_ip="192.0.2.61")
     if not os.environ.get("DEMO_EMPTY"):
         app.accounts.update("helpdesk", name="Help desk", password="demo-password", role="user", create=True, created_by="admin",
                             created=now - 20 * DAY, last_login=now - 2 * DAY, last_ip="198.51.100.9")
-    app.run(host=os.environ.get("DEMO_BIND", "127.0.0.1"), port=int(sys.argv[1]) if len(sys.argv) > 1 else 5000,
+    app.run(host=os.environ.get("DEMO_BIND", "127.0.0.1"), port=int(sys.argv[1]) if len(sys.argv) > 1 else 5086,
             debug=bool(os.environ.get("DEMO_DEBUG")), use_reloader=False)

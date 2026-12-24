@@ -323,6 +323,13 @@ def test_language(app, new_browser):
     assert browser.get("/language/tlh").status_code == 404
 
 
+def test_the_language_is_remembered(new_browser):
+    browser = new_browser()
+    resp = browser.client.get("/language/zh_CN?next=/login", base_url="https://vpn.example.com")
+    assert "Secure" in resp.headers["Set-Cookie"] and "HttpOnly" in resp.headers["Set-Cookie"]
+    assert "登录" in browser.get("/login").get_data(as_text=True)
+
+
 def test_all_pages_in_every_language(admin, app):
     from ipsecui.web.i18n import LANGUAGES
     app.engine.device_add("laptop")

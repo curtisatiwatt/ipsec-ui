@@ -8,7 +8,7 @@ You need Docker and Python 3. The panel alone, with invented data and without a 
 
 ```bash
 pip install flask babel
-python3 tools/demo.py            # http://localhost:5000, admin / demo-password
+python3 tools/demo.py            # http://localhost:5086, admin / demo-password
 ```
 
 The whole thing, from your working copy:

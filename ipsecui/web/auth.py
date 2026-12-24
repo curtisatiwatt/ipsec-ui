@@ -139,7 +139,8 @@ def set_language(code):
     if code not in LANGUAGES:
         abort(404)
     resp = redirect(local_path(request.args.get("next")) or url_for("admin.home"))
-    resp.set_cookie(COOKIE, code, max_age=365 * 86400, secure=True, httponly=True, samesite="Lax")
+    resp.set_cookie(COOKIE, code, max_age=365 * 86400, httponly=True, samesite="Lax",
+                    secure=current_app.config["SESSION_COOKIE_SECURE"])
     return resp
 
 
