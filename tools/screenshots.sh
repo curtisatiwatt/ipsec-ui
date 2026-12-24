@@ -12,7 +12,7 @@ printf '%s\n' 'FROM mcr.microsoft.com/playwright/python:v1.66.1-noble' \
     'RUN pip install -q --break-system-packages playwright==1.66.1 && apt-get update -qq \' \
     ' && apt-get install -y -qq --no-install-recommends fonts-noto-cjk fonts-inter fonts-jetbrains-mono' |
     docker build -q -t $name - >/dev/null
-trap 'docker rm -f $name >/dev/null 2>&1' EXIT
+trap 'docker rm -f -v $name >/dev/null 2>&1' EXIT
 mkdir -p docs/images
 docker run -d --name $name -e TZ="$zone" -e PYTHONDONTWRITEBYTECODE=1 \
     -v "$PWD/tools:/opt/ipsec-ui/tools:ro" -v "$PWD/tests:/opt/ipsec-ui/tests:ro" --entrypoint python3 \
