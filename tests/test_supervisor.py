@@ -63,6 +63,7 @@ def test_stop_ends_the_waiting_for_a_restart(daemon):
 
 
 def test_overlapping_restarts_leave_one_process(daemon, tmp_path):
+    (tmp_path / "pids").touch()
     process = daemon("echo $$ >> %s/pids; exec sleep 60" % tmp_path)
     process.start()
     threads = [threading.Thread(target=process.restart) for _ in range(4)]
