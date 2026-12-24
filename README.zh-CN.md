@@ -261,7 +261,7 @@ docker exec -it ipsec-ui vpn panel-password       # 忘了面板密码
 <details>
 <summary><b>L2TP 显示“不可用”</b></summary>
 
-<br>内核不支持 L2TP。Ubuntu 上用 `sudo apt install linux-modules-extra-$(uname -r)` 装上，其他系统可能只要 `sudo modprobe l2tp_ppp`。然后运行 `docker compose restart`。
+<br>内核没有加载 L2TP 支持。先试 `sudo modprobe l2tp_ppp`；如果提示找不到模块，Ubuntu 上用 `sudo apt install linux-modules-extra-$(uname -r)` 装上。然后运行 `docker compose restart`。
 </details>
 
 ## 工作原理

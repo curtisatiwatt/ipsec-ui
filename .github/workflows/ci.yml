@@ -36,9 +36,12 @@ jobs:
 
       - name: Kernel modules for L2TP
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"
-          sudo modprobe -a ppp_generic pppox l2tp_core l2tp_netlink l2tp_ppp
+          uname -r
+          sudo modprobe l2tp_ppp || {     # a package of its own before kernel 7.0
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"
+            sudo modprobe l2tp_ppp
+          }
 
       - name: End-to-end test with real VPN clients
         run: IMAGE=ipsec-ui:test python3 tests/e2e/run.py

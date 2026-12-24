@@ -261,7 +261,7 @@ Found a hole? Please [report it privately](SECURITY.md).
 <details>
 <summary><b>L2TP is “unavailable”</b></summary>
 
-<br>The kernel has no L2TP support. On Ubuntu `sudo apt install linux-modules-extra-$(uname -r)` adds it, on other systems `sudo modprobe l2tp_ppp` may be enough. Then `docker compose restart`.
+<br>The kernel has no L2TP support at hand. Try `sudo modprobe l2tp_ppp`. If that does not find the module, `sudo apt install linux-modules-extra-$(uname -r)` adds it on Ubuntu. Then `docker compose restart`.
 </details>
 
 ## How it works
