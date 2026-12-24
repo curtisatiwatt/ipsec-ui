@@ -1,0 +1,45 @@
+# Runs the command from the README on a clean machine, with the published image and the real ports
+name: Install
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    paths: [README.md, compose.yaml, .github/workflows/install.yml]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: The line from the README
+        run: |
+          line=$(grep -m 1 '^mkdir -p ~/ipsec-ui' README.md)
+          grep -qxF "$line" README.zh-CN.md
+          echo "$line"
+          bash -c "$line" | tee /tmp/log
+      - name: It is up, and the log says how to get in
+        run: |
+          docker exec ipsec-ui vpn status
+          docker exec ipsec-ui vpn health
+          grep -E 'Password +[A-Za-z0-9_-]{10,}' /tmp/log
+          curl -fsSk https://127.0.0.1:9500/login | grep -q 'name="password"'
+          sudo ss -ulpn | grep -E ':(500|4500) '
+      - name: Pasting it again changes nothing
+        run: |
+          before=$(sudo sha256sum ~/ipsec-ui/data/pki/ca.crt)
+          bash -c "$(grep -m 1 '^mkdir -p ~/ipsec-ui' README.md)" >/dev/null
+          test "$before" = "$(sudo sha256sum ~/ipsec-ui/data/pki/ca.crt)"
+          docker exec ipsec-ui vpn health
