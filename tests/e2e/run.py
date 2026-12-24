@@ -215,6 +215,8 @@ results = []
 def check(name, passed):
     results.append((name, bool(passed)))
     print("  %s  %s" % ("ok    " if passed else "FAILED", name), flush=True)
+    if not passed and os.environ.get("GITHUB_ACTIONS"):
+        print("::error title=End-to-end test::" + name, flush=True)
 
 
 def section(title):

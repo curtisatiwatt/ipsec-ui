@@ -47,4 +47,7 @@ jobs:
         run: IMAGE=ipsec-ui:test python3 tests/e2e/run.py
 
       - name: Once more with another address range and iptables-legacy
-        run: IMAGE=ipsec-ui:test VPN_PREFIX=10.97 LEGACY=1 python3 tests/e2e/run.py
+        run: |
+          # where Docker itself uses iptables-legacy, these are loaded already
+          sudo modprobe -a iptable_filter iptable_nat iptable_mangle
+          IMAGE=ipsec-ui:test VPN_PREFIX=10.97 LEGACY=1 python3 tests/e2e/run.py
