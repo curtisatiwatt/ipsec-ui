@@ -1,0 +1,32 @@
+{# 24 stacked columns, one per hour. Plain HTML: heights in per cent, tooltips from app.js, the same numbers in a table. #}
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">{{ icon('chart-bar') }}{{ _('Traffic per hour') }}</h3>
+    <div class="card-actions chart-legend small text-secondary">
+      <span><i class="chart-key chart-rx"></i>{{ _('received') }}</span><span><i class="chart-key chart-tx"></i>{{ _('sent') }}</span>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="chart" role="img" aria-label="{{ _('Traffic per hour over the last 24 hours. Received %(rx)s, sent %(tx)s in total.', rx=traffic.rx|size, tx=traffic.tx|size) }}">
+      <div class="chart-axis small text-secondary" aria-hidden="true"><span>{{ traffic.top|size }}</span><span>{{ (traffic.top / 2)|size }}</span><span>0</span></div>
+      <div class="chart-plot">
+        {%- for c in traffic.columns %}
+        <div class="chart-slot" tabindex="0" data-tip-time="{{ c.start }}" data-tip-rx="{{ c.rx|size }}" data-tip-tx="{{ c.tx|size }}">
+          <div class="chart-column">
+            {%- if c.tx %}<div class="chart-tx" style="height: {{ c.tx_percent }}%"></div>{% endif %}
+            {%- if c.rx %}<div class="chart-rx" style="height: {{ c.rx_percent }}%"></div>{% endif %}
+          </div>
+          {%- if loop.index0 % 6 == 5 %}<div class="chart-tick small text-secondary">{{ c.start|datetime('time') }}</div>{% endif %}
+        </div>
+        {%- endfor %}
+      </div>
+    </div>
+    <details class="mt-3 small">
+      <summary class="text-secondary">{{ _('Show as table') }}</summary>
+      <div class="table-responsive chart-table"><table class="table table-sm">
+        <thead><tr><th>{{ _('Hour') }}</th><th class="text-end">{{ _('received') }}</th><th class="text-end">{{ _('sent') }}</th></tr></thead>
+        <tbody>{% for c in traffic.columns|reverse %}<tr><td>{{ c.start|datetime }}</td><td class="text-end">{{ c.rx|size }}</td><td class="text-end">{{ c.tx|size }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+  </div>
+</div>

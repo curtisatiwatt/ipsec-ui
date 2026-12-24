@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}{{ code }}{% endblock %}
+{% block body %}
+<div class="{{ 'card' if not me }}">
+  <div class="empty">
+    <div class="empty-header">{{ code }}</div>
+    <p class="empty-title">{{ message }}</p>
+    <div class="empty-action">
+      <a href="{{ url_for('admin.home') if me else url_for('auth.login') }}" class="btn btn-primary">{{ icon('arrow-left') }}{{ _('Back to the start') }}</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, empty with context %}
+{% block title %}{{ _('Logs') }}{% endblock %}
+{% block header %}
+{% call page_header(_('Logs'), _('Newest first')) %}
+  <form method="get" class="d-flex gap-2" data-autosubmit>
+    <select class="form-select" name="source" aria-label="{{ _('Service') }}">
+      <option value="">{{ _('All services') }}</option>
+      {% for s in sources %}<option{{ ' selected' if s == source }}>{{ s }}</option>{% endfor %}
+    </select>
+    <select class="form-select" name="lines" aria-label="{{ _('Lines') }}">
+      {% for n in line_choices %}<option value="{{ n }}"{{ ' selected' if n == lines }}>{{ _('%(num)s lines', num=n) }}</option>{% endfor %}
+    </select>
+    <button class="btn flex-shrink-0">{{ icon('refresh') }}{{ _('Refresh') }}</button>
+  </form>
+{% endcall %}
+{% endblock %}
+{% block body %}
+<div class="card">
+  {% if entries %}
+  <div class="log-view" tabindex="0">
+    {%- for when, name, text in entries|reverse -%}
+    <div><time data-ts="{{ when|int }}" data-fmt="log">{{ when|int }}</time> <span class="log-source">{{ name }}</span> {{ text }}</div>
+    {%- endfor -%}
+  </div>
+  {% else %}{{ empty('logs', _('Nothing logged')) }}{% endif %}
+</div>
+<p class="text-secondary small mt-3">{{ _('Nothing here while a device tries to connect? Then its packets do not arrive: check that UDP 500 and 4500 are open in the firewall and in the cloud provider\'s security rules.') }}</p>
+{% endblock %}

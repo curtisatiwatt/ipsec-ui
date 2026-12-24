@@ -1,0 +1,4 @@
+#!/bin/sh
+# pppd calls this when an L2TP session ends.
+[ -n "$IFNAME" ] && rm -f "/run/ipsec-ui/ppp/$IFNAME"
+exit 0

@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import empty with context %}
+{% block title %}{{ _('This link no longer works') }}{% endblock %}
+{% block body %}
+<div class="card">{{ empty('unlink', _('This link no longer works'), _('Setup links are good for one day. Ask for a new one.')) }}</div>
+{% endblock %}

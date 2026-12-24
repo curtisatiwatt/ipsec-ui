@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header with context %}
+{% block title %}{{ _('First steps') }}{% endblock %}
+{% block header %}{{ page_header(_('Welcome'), _('Two questions, then the VPN is running')) }}{% endblock %}
+{% block body %}
+<form class="card welcome-card" method="post">{{ csrf() }}
+  <div class="card-body">
+    <div class="mb-4">
+      <label class="form-label required" for="host">{{ _('How do devices reach this server?') }}</label>
+      <input class="form-control form-control-lg mono" id="host" name="host" value="{{ info.host or host }}" required placeholder="vpn.example.com" autocapitalize="off" autocomplete="off" spellcheck="false"{{ ' readonly' if info.host_locked }}>
+      <div class="form-hint">{{ _('A domain name that points to this server, or its public IPv4 address. A domain name is better: when the server moves, you change the DNS record and every device keeps working.') }}</div>
+      {% if private %}
+      <div class="alert alert-warning mt-3 mb-0" role="alert"><div class="alert-icon">{{ icon('alert', 'alert-icon') }}</div>
+        <div>{{ _('%(host)s is a private address. Devices outside your own network cannot reach it: enter your public address, and forward UDP 500 and 4500 to this server in your router.', host=host) }}</div></div>
+      {% endif %}
+    </div>
+    <label class="form-label">{{ _('What should go through the VPN?') }}</label>
+    {% include '_modes.html' %}
+  </div>
+  <div class="card-footer d-flex align-items-center gap-3">
+    <span class="text-secondary small">{{ _('The panel gets a certificate for this address, so your browser may ask once more whether you trust it.') }}</span>
+    <button type="submit" class="btn btn-primary ms-auto flex-shrink-0">{{ _('Start the VPN') }}</button>
+  </div>
+</form>
+{% endblock %}

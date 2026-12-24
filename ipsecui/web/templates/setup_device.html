@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% set wide = true %}
+{% set brand = info.vpn_name %}
+{% from '_macros.html' import copy_field, secret_field, step, code_line with context %}
+{% import '_platforms.html' as platforms with context %}
+{%- macro files(what) %}{{ url_for('devices.setup_file', token=token, what=what) }}{% endmacro %}
+{% block title %}{{ _('Set up %(name)s', name=d.name) }}{% endblock %}
+{% block body %}
+{%- set first = {'ios': 'apple', 'mac': 'apple'}.get(system, system) or 'apple' %}
+<div class="card">
+  <div class="card-body">
+    <h2 class="h2 mb-1">{{ _('Set up %(name)s', name=d.name) }}</h2>
+    <p class="text-secondary">{{ _('Choose what kind of device this is. This page works for a day; do not pass the link on.') }}</p>
+    <ul class="nav nav-pills setup-tabs mb-3" role="tablist">
+      {% for id, ic, label in [('apple', 'apple', 'iPhone · Mac'), ('android', 'android', 'Android'), ('windows', 'windows', 'Windows'), ('linux', 'linux', 'Linux')] %}
+      <li class="nav-item" role="presentation"><a href="#on-{{ id }}" class="nav-link {{ 'active' if id == first }}" data-bs-toggle="tab" role="tab" aria-selected="{{ 'true' if id == first else 'false' }}">{{ icon(ic, 'me-1') }}{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+    <div class="tab-content">
+      {% for id, content in [('apple', platforms.apple(files)), ('android', platforms.android(files)), ('windows', platforms.windows(files, windows_file)), ('linux', platforms.linux(files, script_file))] %}
+      <div class="tab-pane {{ 'active show' if id == first }}" id="on-{{ id }}" role="tabpanel">{{ content }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-sm-6"><label class="form-label" for="s-name">{{ _('User name') }}</label>{{ copy_field(d.name, 's-name') }}</div>
+      <div class="col-sm-6"><label class="form-label" for="s-password">{{ _('Password') }}</label>{{ secret_field(d.password, 's-password') }}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

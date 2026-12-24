@@ -1,0 +1,56 @@
+# ipsec-ui: an IPsec VPN server with a web panel. https://github.com/curtisatiwatt/ipsec-ui
+#
+#   docker compose up -d
+#   docker compose logs         shows the panel's first password
+#
+# Nothing in here has to be edited. Settings go into a file named .env, see .env.example.
+
+name: ipsec-ui
+
+services:
+  ipsec-ui:
+    image: ghcr.io/curtisatiwatt/ipsec-ui:latest
+    build: .
+    container_name: ipsec-ui
+    restart: unless-stopped
+    stop_grace_period: 20s
+    environment:
+      VPN_HOST: ${VPN_HOST:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      VPN_PREFIX: ${VPN_PREFIX:-10.86}
+      PANEL_PORT: ${PANEL_PORT:-9500}
+      BEHIND_PROXY: ${BEHIND_PROXY:-}
+      PANEL_CERT: ${PANEL_CERT:-}
+      PANEL_KEY: ${PANEL_KEY:-}
+      TZ: ${TZ:-UTC}
+    ports:
+      - "500:500/udp"                       # IPsec: key exchange
+      - "4500:4500/udp"                     # IPsec: everything after that
+      - "${PANEL_PORT:-9500}:9500/tcp"      # the panel
+    volumes:
+      - ./data:/data:Z                      # settings, keys, accounts: this is your backup
+    cap_add:
+      - NET_ADMIN                           # IPsec, routes and firewall rules, inside the container only
+    device_cgroup_rules:
+      - "c 108:0 rwm"                       # /dev/ppp, for L2TP
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+    sysctls:
+      net.ipv4.ip_forward: 1
+    networks:
+      - vpn
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  vpn:
+    ipam:
+      config:
+        - subnet: ${VPN_PREFIX:-10.86}.0.0/24

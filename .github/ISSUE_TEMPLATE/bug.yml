@@ -1,0 +1,24 @@
+name: Something does not work
+description: A device does not connect, a page shows an error, the container does not start
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What did you do, and what happened instead?
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: Which device?
+      placeholder: iPhone with iOS 26, Windows 11, Teltonika RUT241 with RutOS 7.14 ...
+  - type: input
+    attributes:
+      label: Server
+      placeholder: Ubuntu 24.04 on a VPS, Docker 29, ipsec-ui 1.0.0
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: Log
+      description: |
+        `docker compose logs --tail 100` from around the time it happened. **Look through it first**: it contains
+        public addresses and device names, and on the first start the panel's password.
+      render: text

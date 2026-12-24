@@ -1,0 +1,17 @@
+#!/bin/sh
+# pppd calls this when an L2TP login is complete. The agent reads the note to list the session.
+# $6 is the router's public address ("pass peer" in xl2tpd.conf).
+[ -n "$IFNAME" ] || exit 0
+notes=/run/ipsec-ui/ppp
+
+# A router that lost its connection dials in again long before pppd misses the old one. Both have
+# the same address, so the answers would go to the dead one: hang it up.
+for note in "$notes"/ppp*; do
+    [ "$note" != "$notes/$IFNAME" ] && grep -qxF "name=$PEERNAME" "$note" 2>/dev/null || continue
+    old=$(sed -n 's/^pid=//p' "$note")
+    [ "$(cat "/proc/$old/comm" 2>/dev/null)" = pppd ] && kill "$old"
+done
+
+printf 'name=%s\naddress=%s\nremote=%s\npid=%s\nsince=%s\n' \
+    "$PEERNAME" "$IPREMOTE" "$6" "$PPPD_PID" "$(date +%s)" > "$notes/.$IFNAME"
+mv "$notes/.$IFNAME" "$notes/$IFNAME"

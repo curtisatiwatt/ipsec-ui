@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, secret_field with context %}
+{% block title %}{{ _('Settings') }}{% endblock %}
+{% block header %}{{ page_header(_('Settings')) }}{% endblock %}
+{% block body %}
+<div class="row row-cards">
+  <div class="col-lg-7">
+    <form class="card mb-3" method="post" action="{{ url_for('admin.save_settings', section='traffic') }}">{{ csrf() }}
+      <div class="card-header"><h3 class="card-title">{{ icon('route') }}{{ _('Traffic') }}</h3></div>
+      <div class="card-body">
+        <label class="form-label">{{ _('What should go through the VPN?') }}</label>
+        {% include '_modes.html' %}
+        <div class="mt-4">
+          <label class="form-label" for="networks">{{ _('Other networks behind this server') }}</label>
+          <input class="form-control mono" id="networks" name="networks" value="{{ info.networks|join(', ') }}" placeholder="192.168.1.0/24" autocapitalize="off" spellcheck="false">
+          <div class="form-hint">{{ _('For example your home or office LAN. Devices in the VPN can then reach it. Separate several with commas. Networks of site-to-site routers are added automatically.') }}</div>
+        </div>
+        <div class="mt-3">
+          <label class="form-label" for="dns">{{ _('DNS servers for devices') }}</label>
+          <input class="form-control mono" id="dns" name="dns" value="{{ info.dns|join(', ') }}" placeholder="{{ info.push_dns|join(', ') or _('none: devices keep their own') }}" autocapitalize="off" spellcheck="false">
+        </div>
+        <label class="form-check form-switch mt-4 mb-0">
+          <input class="form-check-input" type="checkbox" name="isolate"{{ ' checked' if info.isolate }}>
+          <span class="form-check-label">{{ _('Keep devices apart') }}<span class="form-check-description">{{ _('Devices reach this server and the networks above, but not each other.') }}</span></span>
+        </label>
+      </div>
+      <div class="card-footer d-flex align-items-center">
+        <span class="text-secondary small me-3">{{ _('Goes through the VPN now:') }} <span class="mono">{{ info.routes|join(', ') }}</span></span>
+        <button type="submit" class="btn btn-primary ms-auto">{{ _('Save') }}</button></div>
+    </form>
+
+    <form class="card" method="post" action="{{ url_for('admin.save_settings', section='server') }}"{% if state.devices %} data-confirm="{{ _('Change this? Devices that are already set up keep the old values and need a fresh download.') }}" data-confirm-button="{{ _('Change') }}" data-confirm-style="warning" data-confirm-if-changed{% endif %}>{{ csrf() }}
+      <div class="card-header"><h3 class="card-title">{{ icon('server') }}{{ _('Server') }}</h3></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label required" for="host">{{ _('Address that devices connect to') }}</label>
+          <input class="form-control mono" id="host" {{ 'readonly' if info.host_locked else 'name="host"'|safe }} value="{{ info.host }}" required autocapitalize="off" spellcheck="false">
+          <div class="form-hint">{% if info.host_locked %}{{ _('Set by <code>VPN_HOST</code> in the container\'s environment.') }}{% elif info.address and info.address != info.host %}{{ _('Points to %(address)s right now.', address=info.address) }}{% elif not info.address %}<span class="text-danger">{{ _('This name does not resolve to an address.') }}</span>{% endif %}</div>
+        </div>
+        <div>
+          <label class="form-label required" for="vpn_name">{{ _('Name of the connection on the devices') }}</label>
+          <input class="form-control" id="vpn_name" name="vpn_name" value="{{ info.vpn_name }}" required minlength="2" maxlength="32" pattern="{{ patterns.VPN_NAME_PATTERN }}">
+        </div>
+      </div>
+      <div class="card-footer text-end"><button type="submit" class="btn btn-primary">{{ _('Save') }}</button></div>
+    </form>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">{{ icon('activity') }}{{ _('Services') }}</h3></div>
+      {% with restart = true %}{% include '_services.html' %}{% endwith %}
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">{{ icon('router') }}L2TP/IPsec</h3>
+        <div class="card-actions">
+          <form method="post" action="{{ url_for('admin.save_settings', section='l2tp') }}" data-autosubmit>{{ csrf() }}
+            <label class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" name="enabled"{{ ' checked' if info.l2tp.enabled }} aria-label="L2TP/IPsec"></label>
+            <noscript><button class="btn btn-sm">{{ _('Save') }}</button></noscript></form>
+        </div></div>
+      <div class="card-body">
+        <p class="text-secondary small">{{ _('Only for routers that cannot do IKEv2. Switch it off if you have none: one service less to attack.') }}</p>
+        {% if info.l2tp.enabled and info.l2tp.problem %}
+        <div class="alert alert-warning mb-0" role="alert"><div class="alert-icon">{{ icon('alert', 'alert-icon') }}</div>
+          <div class="small"><strong>{{ _('Not available on this machine.') }}</strong> {{ _('Its kernel has no support for L2TP. On Ubuntu, install the package linux-modules-extra of your kernel, then restart the container.') }} <span class="mono">{{ info.l2tp.problem }}</span></div></div>
+        {% elif info.l2tp.enabled %}
+        <label class="form-label" for="psk">{{ _('Pre-shared key') }}</label>
+        {{ secret_field(psk, 'psk') }}
+        <form method="post" action="{{ url_for('admin.rotate_l2tp_key') }}" class="mt-3" data-confirm="{{ _('Make a new key? No L2TP device can connect until it has the new one.') }}" data-confirm-button="{{ _('New key') }}" data-confirm-style="warning">{{ csrf() }}
+          <button class="btn btn-sm">{{ icon('refresh') }}{{ _('New key') }}</button></form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">{{ icon('info') }}{{ _('Good to know') }}</h3></div>
+      <div class="card-body">
+        <div class="datagrid">
+          {%- macro item(title, value, mono=true) %}<div class="datagrid-item"><div class="datagrid-title">{{ title }}</div><div class="datagrid-content{{ ' mono' if mono }}">{{ value }}</div></div>{% endmacro %}
+          {{ item(_('Ports to open'), 'UDP 500, UDP 4500') }}
+          {{ item(_('This panel'), 'TCP ' ~ panel_port) }}
+          {{ item(_('This server in the VPN'), info.nets.gateway) }}
+          {{ item(_('All VPN addresses'), info.nets.vpn) }}
+          {{ item(_('IKEv2 devices'), info.nets.ikev2) }}
+          {{ item(_('L2TP devices'), info.nets.l2tp) }}
+          {{ item(_('Certificate authority'), info.ca_name, false) }}
+          {{ item(_('Server certificate until'), state.certificate_expires|datetime ~ ' · ' ~ _('renewed automatically'), false) }}
+        </div>
+        <a class="btn btn-sm mt-3" href="{{ url_for('devices.ca_certificate') }}">{{ icon('download') }}ca.crt</a>
+      </div>
+      <div class="card-body small">
+        <div class="fw-medium mb-1">{{ _('Command line') }}</div>
+        <div class="mono text-secondary">docker exec -it ipsec-ui vpn --help</div>
+        <div class="fw-medium mt-3 mb-1">{{ _('Backup') }}</div>
+        <div class="text-secondary">{{ _('Copy the <code>data</code> directory next to compose.yaml. It contains everything, including private keys, so keep the copy safe.') }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

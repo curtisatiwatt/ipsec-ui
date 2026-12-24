@@ -1,0 +1,123 @@
+{# Shared building blocks. Import "with context": they use icon(), csrf() and _(). #}
+
+{% macro page_header(title, pretitle='', badges='') -%}
+<div class="page-header d-print-none">
+  <div class="container-xl">
+    <div class="row g-2 align-items-center">
+      <div class="col">
+        {% if pretitle %}<div class="page-pretitle">{{ pretitle }}</div>{% endif %}
+        <h2 class="page-title">{{ title }}{{ badges }}</h2>
+      </div>
+      {% if caller %}<div class="col-12 col-sm-auto ms-auto d-print-none"><div class="btn-list">{{ caller() }}</div></div>{% endif %}
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro copy_button(value) -%}
+<a href="#" class="link-secondary" data-copy="{{ value }}" title="{{ _('Copy') }}" aria-label="{{ _('Copy') }}">{{ icon('copy') }}</a>
+{%- endmacro %}
+
+{% macro copy_field(value, id) -%}
+<div class="input-group input-group-flat">
+  <input type="text" class="form-control mono" value="{{ value }}" readonly id="{{ id }}">
+  <span class="input-group-text">{{ copy_button(value) }}</span>
+</div>
+{%- endmacro %}
+
+{% macro secret_field(value, id) -%}
+<div class="input-group input-group-flat">
+  <input type="password" class="form-control mono" value="{{ value }}" readonly id="{{ id }}" autocomplete="off">
+  <span class="input-group-text">
+    <a href="#" class="link-secondary me-2" data-reveal="{{ id }}" title="{{ _('Show or hide') }}" aria-label="{{ _('Show or hide') }}">{{ icon('eye', 'icon-eye') }}{{ icon('eye-off', 'icon-eye-off') }}</a>
+    {{ copy_button(value) }}
+  </span>
+</div>
+{%- endmacro %}
+
+{% macro code_line(text) -%}
+<div class="code-line"><code>{{ text }}</code>{{ copy_button(text) }}</div>
+{%- endmacro %}
+
+{% macro role_badge(role) -%}
+{% if role == 'admin' %}<span class="badge bg-purple-lt">{{ icon('user-shield', 'me-1') }}{{ role_name(role) }}</span>{% else %}<span class="badge bg-azure-lt">{{ role_name(role) }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro device_state(device, online) -%}
+{% if device.disabled %}<span class="status status-red"><span class="status-dot"></span>{{ _('Disabled') }}</span>
+{%- elif online %}<span class="status status-green"><span class="status-dot status-dot-animated"></span>{{ _('Connected') }}</span>
+{%- else %}<span class="status status-secondary"><span class="status-dot"></span>{{ _('Offline') }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro session_type(kind) -%}
+{{ {'ikev2': 'IKEv2', 'l2tp': 'L2TP/IPsec', 'site': _('Site-to-site'), 'l2tp-pending': 'L2TP/IPsec'}[kind] }}
+{%- endmacro %}
+
+{% macro avatar(text, role) -%}
+<span class="avatar avatar-sm avatar-initial role-{{ role }}">{{ text[:1]|upper }}</span>
+{%- endmacro %}
+
+{% macro empty(ic, title, subtitle='') -%}
+<div class="empty">
+  <div class="empty-icon">{{ icon(ic) }}</div>
+  <p class="empty-title">{{ title }}</p>
+  {% if subtitle %}<p class="empty-subtitle text-secondary">{{ subtitle }}</p>{% endif %}
+  {% if caller %}<div class="empty-action">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro sessions_table(sessions, back='') -%}
+{% if sessions %}
+<div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr>
+      <th>{{ _('Device') }}</th><th class="d-none d-sm-table-cell">{{ _('VPN address') }}</th><th class="d-none d-md-table-cell">{{ _('Type') }}</th>
+      <th class="d-none d-md-table-cell">{{ _('Traffic') }}</th><th class="d-none d-md-table-cell">{{ _('Duration') }}</th><th class="w-1"></th>
+    </tr></thead>
+    <tbody>
+    {% for s in sessions %}
+    <tr>
+      <td>
+        <div class="d-flex align-items-center">
+          <span class="avatar avatar-sm me-2 bg-green-lt">{{ icon('sitemap' if s.kind == 'site' else 'router' if s.kind == 'l2tp' else 'plug') }}</span>
+          <div class="text-truncate">
+            {% if s.device %}<a href="{{ url_for('devices.page', name=s.device) }}" class="text-reset fw-medium">{{ s.device }}</a>
+            {%- else %}<span class="text-secondary">{{ _('not logged in yet') }}</span>{% endif %}
+            <div class="small text-secondary">{{ _('from %(address)s', address=s.remote) }}</div>
+            <div class="small text-secondary d-md-none"><span class="d-sm-none">{{ s.address or '—' }} · </span>{{ session_type(s.kind) }} · {{ s.seconds|duration }}</div>
+          </div>
+        </div>
+      </td>
+      <td class="d-none d-sm-table-cell mono text-nowrap">{{ s.address or '—' }}</td>
+      <td class="d-none d-md-table-cell"><span class="badge bg-purple-lt">{{ session_type(s.kind) }}</span></td>
+      <td class="d-none d-md-table-cell small text-nowrap">
+        <span title="{{ _('Received from the device') }}">{{ icon('arrow-down', 'icon-sm text-secondary') }}{{ s.rx|size }}</span><br>
+        <span title="{{ _('Sent to the device') }}">{{ icon('arrow-up', 'icon-sm text-secondary') }}{{ s.tx|size }}</span>
+      </td>
+      <td class="d-none d-md-table-cell text-secondary text-nowrap">{{ s.seconds|duration }}</td>
+      <td>
+        <form method="post" action="{{ url_for('devices.disconnect') }}" data-confirm="{{ _('Close this connection of %(name)s? A device that reconnects by itself may be back in seconds.', name=s.device or s.remote) }}" data-confirm-button="{{ _('Disconnect') }}" data-confirm-style="warning">{{ csrf() }}
+          <input type="hidden" name="kind" value="{{ s.kind }}"><input type="hidden" name="id" value="{{ s.id }}"><input type="hidden" name="back" value="{{ back }}">
+          <button class="btn btn-sm btn-icon btn-ghost-danger" title="{{ _('Disconnect') }}" aria-label="{{ _('Disconnect %(name)s', name=s.device or s.remote) }}">{{ icon('disconnect') }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+{{ empty('plug', _('Nobody is connected'), _('Devices appear here as soon as they connect.')) }}
+{% endif %}
+{%- endmacro %}
+
+{# {% call(row) fields([...]) %} - "enter this in that field" tables for routers. Field names stay in English, as on the router. #}
+{% macro fields(rows) -%}
+<table class="table table-sm kv-table"><tbody>
+{% for name, value in rows if value is not none %}<tr><td>{{ name }}</td><td>{{ value }}</td></tr>
+{% endfor %}</tbody></table>
+{%- endmacro %}
+
+{% macro step(title) -%}
+<li class="step-item"><div class="fw-medium">{{ title }}</div><div class="text-secondary small">{{ caller() }}</div></li>
+{%- endmacro %}

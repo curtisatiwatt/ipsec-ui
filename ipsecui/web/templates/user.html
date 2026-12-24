@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, role_badge with context %}
+{% block title %}{{ login }}{% endblock %}
+{% block header %}{{ page_header(login, _('<a href="%(url)s">Panel users</a>', url=url_for('admin.users')), role_badge(account.role)) }}{% endblock %}
+{% block body %}
+<div class="row row-cards">
+  <div class="col-lg-7">
+    <form class="card" method="post" autocomplete="off">{{ csrf() }}
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label" for="e-name">{{ _('Full name') }}</label>
+          <input class="form-control" id="e-name" name="name" maxlength="60" value="{{ account.name }}">
+        </div>
+        <div class="mb-3">
+          {% if is_self or last_admin %}
+          <label class="form-label">{{ _('Role') }}</label>
+          <div>{{ role_badge(account.role) }}</div>
+          <div class="form-hint">{{ _('Nobody can change their own role; another administrator has to do it.') if is_self else _('This is the only administrator.') }}</div>
+          {% else %}{% with role = account.role %}{% include '_roles.html' %}{% endwith %}{% endif %}
+        </div>
+        <div class="hr-text">{{ _('New password') }}</div>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label" for="e-pw">{{ _('Password') }}</label>
+            <input class="form-control" id="e-pw" type="password" name="password" minlength="{{ min_password }}" autocomplete="new-password" placeholder="{{ _('leave empty to keep it') }}">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="e-pw2">{{ _('Once more') }}</label>
+            <input class="form-control" id="e-pw2" type="password" name="again" minlength="{{ min_password }}" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="form-hint mt-2">{{ _('A new password or role logs the user out everywhere.') }}</div>
+      </div>
+      <div class="card-footer d-flex">
+        <a href="{{ url_for('admin.users') }}" class="btn btn-link link-secondary">{{ _('Cancel') }}</a>
+        <button type="submit" class="btn btn-primary ms-auto">{{ _('Save') }}</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3"><div class="card-body"><div class="datagrid">
+      <div class="datagrid-item"><div class="datagrid-title">{{ _('Added') }}</div><div class="datagrid-content">{{ account.created|datetime }}</div></div>
+      <div class="datagrid-item"><div class="datagrid-title">{{ _('Added by') }}</div><div class="datagrid-content">{{ account.created_by or '—' }}</div></div>
+      <div class="datagrid-item"><div class="datagrid-title">{{ _('Last login') }}</div><div class="datagrid-content">{% if account.last_login %}{{ account.last_login|datetime }}{% else %}{{ _('never') }}{% endif %}</div></div>
+      <div class="datagrid-item"><div class="datagrid-title">{{ _('from') }}</div><div class="datagrid-content mono">{{ account.last_ip or '—' }}</div></div>
+    </div></div></div>
+    {% if not is_self and not last_admin %}
+    <form class="card" method="post" action="{{ url_for('admin.delete_user', login=login) }}" data-confirm="{{ _('Delete the panel user %(name)s? Devices they added stay as they are.', name=login) }}" data-confirm-button="{{ _('Delete') }}">{{ csrf() }}
+      <div class="card-body">
+        <p class="text-secondary small">{{ _('Logs the user out at once. Devices they added stay as they are.') }}</p>
+        <button class="btn btn-outline-danger">{{ icon('trash') }}{{ _('Delete user') }}</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

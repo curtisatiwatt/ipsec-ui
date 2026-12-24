@@ -1,0 +1,19 @@
+# docker run --rm -v "$PWD:/src" -w /src ghcr.io/astral-sh/ruff check
+line-length = 140
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "RET", "PLE", "S"]
+ignore = [
+    "UP031",                    # "%" formatting: the texts are gettext texts
+    "SIM115",                   # files that stay open on purpose
+    "S603", "S607", "S404",     # subprocesses with fixed arguments and from PATH
+    "S105", "S110", "S112",
+    "S704",                     # Markup: qrencode's output and our own literals
+    "E741", "B905", "RET503", "SIM102", "SIM105", "SIM108",
+]
+
+[lint.per-file-ignores]
+"ipsecui/web/icons.py" = ["E501"]
+"tests/**" = ["S", "B", "E501", "E741"]
+"tools/**" = ["S", "E501"]

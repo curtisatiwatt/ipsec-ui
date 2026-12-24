@@ -1,0 +1,24 @@
+# On top of the project's compose.yaml: no published ports, a private "internet", and an office
+# network behind the server. See run.py.
+services:
+  ipsec-ui:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !override
+      - ${E2E_DATA:?}:/data
+    environment:
+      VPN_HOST: !reset null
+      ADMIN_PASSWORD: !reset null
+    networks: !override
+      vpn:
+      internet:
+        ipv4_address: 203.0.113.2
+        aliases: [vpn.example.test]
+      office:
+
+networks:
+  internet:
+    ipam: { config: [{ subnet: 203.0.113.0/24 }] }
+  office:
+    internal: true
+    ipam: { config: [{ subnet: 198.51.100.0/24 }] }

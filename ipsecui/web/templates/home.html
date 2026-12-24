@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, sessions_table with context %}
+{% block title %}{{ _('Overview') }}{% endblock %}
+{% block header %}
+{% call page_header(_('Overview'), info.host) %}
+  <a href="{{ url_for('admin.home') }}" class="btn">{{ icon('refresh') }}{{ _('Refresh') }}</a>
+  <a href="{{ url_for('devices.index', new=1) }}" class="btn btn-primary">{{ icon('plus') }}{{ _('Add device') }}</a>
+{% endcall %}
+{% endblock %}
+{% block body %}
+{%- set sessions = state.sessions %}
+{%- set active_devices = state.devices|rejectattr('disabled')|list|length %}
+{%- set disabled = state.devices|length - active_devices %}
+{%- set since = services.strongswan.since %}
+{%- set trouble = state.services|selectattr('state', 'in', ['stopped', 'unavailable'])|list %}
+<div class="row row-deck row-cards">
+  {%- macro tile(label, ic, colour, value, detail) %}
+  <div class="col-6 col-lg-3">
+    <div class="card kpi"><div class="card-body">
+      <div class="d-flex align-items-center"><div class="subheader">{{ label }}</div><span class="ms-auto avatar avatar-sm bg-{{ colour }} text-white">{{ icon(ic) }}</span></div>
+      <div class="h1 mb-1 mt-2">{{ value }}</div>
+      <div class="text-secondary small">{{ detail }}</div>
+    </div></div>
+  </div>
+  {%- endmacro %}
+  {{ tile(_('Connected now'), 'plug', 'primary', sessions|length,
+          'IKEv2 %d · L2TP %d · %s %d'|format(sessions|selectattr('kind', 'equalto', 'ikev2')|list|length, sessions|selectattr('kind', 'in', ['l2tp', 'l2tp-pending'])|list|length, _('Sites'), sessions|selectattr('kind', 'equalto', 'site')|list|length)) }}
+  {{ tile(_('Devices'), 'devices', 'green', active_devices, ngettext('%(num)s disabled', '%(num)s disabled', disabled) if disabled else _('all of them active')) }}
+  {{ tile(_('Traffic, 24 hours'), 'transfer', 'azure', (traffic.rx + traffic.tx)|size, _('received %(rx)s · sent %(tx)s', rx=traffic.rx|size, tx=traffic.tx|size)) }}
+  {{ tile(_('VPN running for'), 'clock', 'orange', (state.now - since)|duration if since else '—', _('strongSwan %(version)s', version=state.strongswan) if since else _('strongSwan is not running')) }}
+
+  <div class="col-lg-8">
+    <div class="stack">
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">{{ icon('plug') }}{{ _('Connected now') }}</h3></div>
+        {{ sessions_table(sessions) }}
+      </div>
+      {% include '_traffic.html' %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="stack">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">{{ icon('shield-lock') }}{{ _('Services') }}</h3>
+          <div class="card-actions">{% if trouble %}<span class="status status-red"><span class="status-dot"></span>{{ _('Needs attention') }}</span>{% else %}<span class="status status-green"><span class="status-dot status-dot-animated"></span>{{ _('All good') }}</span>{% endif %}</div>
+        </div>
+        {% include '_services.html' %}
+        <div class="card-body border-top">
+          {% set used = state.capacity.used %}{% set share = used|percent(state.capacity.size) %}
+          <div class="d-flex mb-1"><div>{{ _('Device addresses') }} <span class="text-secondary small mono">{{ info.nets.ikev2 }}</span></div><div class="ms-auto text-secondary small">{{ used }} / {{ state.capacity.size }}</div></div>
+          <div class="progress progress-sm"><div class="progress-bar" style="width: {{ share }}%" role="progressbar" aria-label="{{ _('Device addresses') }}" aria-valuenow="{{ share }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">{{ icon('server') }}{{ _('Machine') }}</h3>
+          <div class="card-actions text-secondary small">{{ _('up %(time)s', time=machine.uptime|duration) }}</div></div>
+        <div class="card-body">
+          {%- macro meter(label, note, text, share) %}
+          <div class="mb-3">
+            <div class="d-flex mb-1"><div>{{ label }}{% if note %} <span class="text-secondary small">{{ note }}</span>{% endif %}</div><div class="ms-auto text-secondary small">{{ text }}</div></div>
+            <div class="progress progress-sm"><div class="progress-bar {{ 'bg-red' if share > 90 else 'bg-orange' if share > 75 }}" style="width: {{ share }}%" role="progressbar" aria-label="{{ label }}" aria-valuenow="{{ share }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+          </div>
+          {%- endmacro %}
+          {{ meter(_('Load'), _('1 / 5 / 15 min'), '%.2f / %.2f / %.2f'|format(*machine.load), machine.load[0]|percent(machine.cpus)) }}
+          {{ meter(_('Memory'), '', machine.memory_used|size ~ ' / ' ~ machine.memory_total|size, machine.memory_used|percent(machine.memory_total)) }}
+          {{ meter(_('Disk'), '', machine.disk_used|size ~ ' / ' ~ machine.disk_total|size, machine.disk_used|percent(machine.disk_total)) }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

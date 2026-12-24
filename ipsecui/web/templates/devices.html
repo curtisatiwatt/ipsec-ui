@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, device_state, empty with context %}
+{% block title %}{{ _('Devices') }}{% endblock %}
+{% block header %}
+{% call page_header(_('Devices'), _('Everything that may connect: computers, phones and routers')) %}
+  <a href="#" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#new-device">{{ icon('plus') }}{{ _('Add device') }}</a>
+{% endcall %}
+{% endblock %}
+{% block body %}
+<div class="card">
+  {% if devices %}
+  <div class="card-header">
+    <h3 class="card-title text-nowrap">{{ icon('devices') }}{{ ngettext('%(num)s device', '%(num)s devices', devices|length) }}</h3>
+    <div class="card-actions"><input type="search" class="form-control form-control-sm" placeholder="{{ _('Search') }}" data-filter="#device-table" aria-label="{{ _('Search') }}"></div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table" id="device-table">
+      <thead><tr>
+        <th>{{ _('Name') }}</th><th class="d-none d-md-table-cell">{{ _('State') }}</th><th class="d-none d-sm-table-cell">{{ _('VPN address') }}</th>
+        <th class="d-none d-lg-table-cell">{{ _('Last seen') }}</th><th class="w-1"></th>
+      </tr></thead>
+      <tbody>
+      {% for d in devices %}{% set sessions = online.get(d.name, []) %}
+      <tr data-search="{{ d.name }} {{ d.note }} {{ d.lan|join(' ') }}">
+        <td>
+          <div class="d-flex align-items-center">
+            <span class="avatar avatar-sm me-2 {{ 'bg-secondary-lt' if d.disabled else 'bg-primary-lt' }}">{{ icon('sitemap' if d.kind == 'site' else 'device-laptop') }}</span>
+            <div class="text-truncate cell-name">
+              <a href="{{ url_for('devices.page', name=d.name) }}" class="text-reset fw-medium">{{ d.name }}</a>
+              {% if d.note %}<div class="small text-secondary text-truncate">{{ d.note }}</div>{% endif %}
+              <div class="d-md-none mt-1 small">{{ device_state(d, sessions) }}</div>
+            </div>
+          </div>
+        </td>
+        <td class="d-none d-md-table-cell">{{ device_state(d, sessions) }}</td>
+        <td class="d-none d-sm-table-cell mono text-nowrap">{{ sessions[0].address if sessions and sessions[0].address else d.lan|join(', ') or d.ikev2_address }}</td>
+        <td class="d-none d-lg-table-cell small text-secondary">{% if sessions %}{{ _('now') }}{% elif d.last_seen %}{{ d.last_seen.time|datetime }}{% else %}{{ _('never') }}{% endif %}</td>
+        <td>
+          <div class="btn-list flex-nowrap justify-content-end">
+            <a href="{{ url_for('devices.page', name=d.name) }}" class="btn btn-sm d-none d-sm-inline-flex">{{ icon('settings') }}{{ _('Set up') }}</a>
+            <div class="dropdown">
+              <button class="btn btn-sm btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-label="{{ _('More for %(name)s', name=d.name) }}">{{ icon('dots') }}</button>
+              <div class="dropdown-menu dropdown-menu-end">
+                {% if d.disabled %}
+                <form method="post" action="{{ url_for('devices.enable', name=d.name) }}">{{ csrf() }}
+                  <button class="dropdown-item">{{ icon('play', 'dropdown-item-icon') }}{{ _('Enable') }}</button></form>
+                {% else %}
+                <form method="post" action="{{ url_for('devices.disable', name=d.name) }}" data-confirm="{{ _('Lock %(name)s out? Its connection is closed. You can enable it again at any time.', name=d.name) }}" data-confirm-button="{{ _('Disable') }}" data-confirm-style="warning">{{ csrf() }}
+                  <button class="dropdown-item">{{ icon('ban', 'dropdown-item-icon') }}{{ _('Disable') }}</button></form>
+                {% endif %}
+                <form method="post" action="{{ url_for('devices.delete', name=d.name) }}" data-confirm="{{ _('Delete %(name)s for good? Its connection is closed and its configuration stops working. This cannot be undone.', name=d.name) }}" data-confirm-button="{{ _('Delete') }}">{{ csrf() }}
+                  <button class="dropdown-item text-danger">{{ icon('trash', 'dropdown-item-icon') }}{{ _('Delete') }}</button></form>
+              </div>
+            </div>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {% call empty('devices', _('No devices yet'), _('Add your phone, a computer or a router. Each gets its own login.')) %}
+    <a href="#" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#new-device">{{ icon('plus') }}{{ _('Add device') }}</a>
+  {% endcall %}
+  {% endif %}
+</div>
+
+<div class="row row-cards mt-0">
+  {% for ic, title, text in [
+    ('id', _('One device, one login'), _('Lost a phone? Disable that one device and nothing else changes. If two devices share a login, the one that connected last throws the other one out.')),
+    ('address', _('Addresses that stay'), _('Every device keeps its VPN address, so you can bookmark a NAS or a printer at the other end.'))] %}
+  <div class="col-md-6">
+    <div class="card card-sm"><div class="card-body d-flex align-items-start">
+      <span class="avatar avatar-sm bg-primary-lt me-3">{{ icon(ic) }}</span>
+      <div class="small"><div class="fw-medium mb-1">{{ title }}</div><span class="text-secondary">{{ text }}</span></div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="modal modal-blur fade" id="new-device" tabindex="-1" aria-hidden="true"{{ ' data-autoshow' if open_new }}>
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form class="modal-content" method="post" action="{{ url_for('devices.add') }}" autocomplete="off">{{ csrf() }}
+      <div class="modal-header">
+        <h5 class="modal-title">{{ _('Add device') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Close') }}"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column mb-3">
+          {% for value, ic, title, text in [
+            ('client', 'device-laptop', _('A device'), _('A computer, a phone, or a router that dials in with a user name and password. Gets one VPN address.')),
+            ('site', 'sitemap', _('A site-to-site router'), _('Connects the whole network behind a router. Everything in it keeps its own address.'))] %}
+          <label class="form-selectgroup-item flex-fill">
+            <input type="radio" name="kind" value="{{ value }}" class="form-selectgroup-input" data-shows="{{ '#only-' ~ value }}"{{ ' checked' if value == 'client' }}>
+            <span class="form-selectgroup-label d-flex align-items-center p-3 text-start">
+              <span class="me-3"><span class="form-selectgroup-check"></span></span>
+              <span><span class="fw-medium d-block">{{ icon(ic, 'me-1 text-primary') }}{{ title }}</span><span class="text-secondary small">{{ text }}</span></span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label required" for="d-name">{{ _('Name') }}</label>
+          <input class="form-control" id="d-name" name="name" required maxlength="63" pattern="{{ patterns.DEVICE_PATTERN }}" placeholder="alice-iphone" autocapitalize="off" spellcheck="false">
+          <div class="form-hint">{{ _('Also the user name for the VPN. Letters, digits and <code>. _ @ -</code>') }}</div>
+        </div>
+        <div class="mb-3 d-none" id="only-site">
+          <label class="form-label required" for="d-lan">{{ _('Subnet behind the router') }}</label>
+          <input class="form-control mono" id="d-lan" name="lan" placeholder="192.168.50.0/24" autocapitalize="off" spellcheck="false" data-required>
+          <div class="form-hint">{{ _('The router\'s LAN. It must differ from every other network in the VPN. Separate several with commas.') }}</div>
+        </div>
+        <div class="mb-3" id="only-client">
+          <label class="form-label" for="d-password">{{ _('Password') }}</label>
+          <input class="form-control mono" id="d-password" name="password" minlength="8" maxlength="128" pattern="{{ patterns.PASSWORD_PATTERN }}" placeholder="{{ _('leave empty for a random one') }}" autocapitalize="off" spellcheck="false">
+        </div>
+        <div>
+          <label class="form-label" for="d-note">{{ _('Note') }}</label>
+          <input class="form-control" id="d-note" name="note" maxlength="120" placeholder="{{ _('whose it is, or where it stands') }}">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+        <button type="submit" class="btn btn-primary ms-auto">{{ icon('plus') }}{{ _('Add') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

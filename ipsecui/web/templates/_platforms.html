@@ -1,0 +1,82 @@
+{# Step-by-step instructions per platform: on the device's page and behind a setup link.
+   Expect d (device), info and files(what) -> URL of a download. Import "with context". #}
+{% from '_macros.html' import step, code_line, fields with context %}
+
+{% macro bar(badge, text, buttons) -%}
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+  <span class="badge bg-green-lt">{{ badge }}</span><span class="text-secondary small">{{ text }}</span>
+  <div class="ms-auto btn-list">
+    {% for url, name, primary in buttons %}<a class="btn btn-sm{{ ' btn-primary' if primary }}" href="{{ url }}">{{ icon('download') }}{{ name }}</a>{% endfor %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro connection() -%}{{ info.vpn_name }} ({{ info.host }}){%- endmacro %}
+
+{% macro apple(files) -%}
+{{ bar('IKEv2', _('built in: iOS, iPadOS, macOS'), [(files('apple'), d.name ~ '.mobileconfig', true)]) }}
+<ul class="steps steps-vertical">
+  {% call step(_('Download the profile')) %}{{ _('It holds the certificate, the user name and the password. Do not pass it on.') }}{% endcall %}
+  {% call step(_('Install it')) %}{{ _('iPhone and iPad: open the file in Safari, then go to Settings → Profile Downloaded → Install. Mac: double-click the file, then open System Settings → General → Device Management.') }}{% endcall %}
+  {% call step(_('Connect')) %}{{ _('Settings → VPN.') }}{% endcall %}
+</ul>
+{%- endmacro %}
+
+{% macro android(files) -%}
+{{ bar('IKEv2', _('with the free strongSwan app'), [(files('android'), d.name ~ '.sswan', true)]) }}
+<ul class="steps steps-vertical">
+  {% call step(_('Install the app')) %}{{ _('“strongSwan VPN Client” from <a href="https://play.google.com/store/apps/details?id=org.strongswan.android" target="_blank" rel="noopener noreferrer">Google Play</a> or <a href="https://f-droid.org/packages/org.strongswan.android/" target="_blank" rel="noopener noreferrer">F-Droid</a>.') }}{% endcall %}
+  {% call step(_('Open the profile with it')) %}{{ _('Download the profile on the phone and open it with the app, or use Import VPN profile in the app\'s menu. It holds the password, so do not pass it on.') }}{% endcall %}
+  {% call step(_('Connect')) %}{{ _('Tap the profile. For a permanent connection, turn on “Always-on VPN” in Android\'s VPN settings.') }}{% endcall %}
+</ul>
+<details class="mt-2">
+  <summary class="text-secondary small">{{ _('Without an app: Android 11 and later') }}</summary>
+  <ol class="small text-secondary mt-2 mb-0">
+    <li>{{ _('Settings → Security → Encryption & credentials → Install a certificate → CA certificate: choose <a href="%(url)s">ca.crt</a>.', url=files('ca.crt')) }}</li>
+    <li>{{ _('Settings → Network → VPN → Add, type <code>IKEv2/IPSec MSCHAPv2</code>.') }}</li>
+    <li>{{ _('Server address <code>%(host)s</code>, IPSec identifier <code>%(name)s</code>, user name <code>%(name)s</code> and the password. Leave both certificate fields as they are: the phone knows the certificate from step 1.', host=info.host, name=d.name) }}</li>
+  </ol>
+</details>
+{%- endmacro %}
+
+{% macro windows(files, file_name) -%}
+{{ bar('IKEv2', _('built in: Windows 10 and 11'), [(files('windows'), file_name, true)]) }}
+<ul class="steps steps-vertical">
+  {% call step(_('Download the script')) %}{{ _('The same for every device. It adds the connection and the certificate, with stronger encryption than Windows chooses by itself.') }}{% endcall %}
+  {% call step(_('Run it as administrator')) %}{{ _('Right-click the Start button → Terminal (Admin), change to the download folder and run:') }}
+    {{ code_line('Set-ExecutionPolicy -Scope Process Bypass -Force; .\\' ~ file_name) }}{% endcall %}
+  {% call step(_('Connect')) %}{{ _('Settings → Network &amp; internet → VPN → “%(title)s”. User name <code>%(name)s</code>, then the password.', title=connection(), name=d.name) }}{% endcall %}
+</ul>
+{%- endmacro %}
+
+{% macro linux(files, file_name) -%}
+{{ bar('IKEv2', _('strongSwan, on the command line'), [(files('script'), file_name, true), (files('ca.crt'), 'ca.crt', false)]) }}
+<ul class="steps steps-vertical">
+  {% call step(_('Install strongSwan')) %}{{ _('Debian and Ubuntu; for others see the top of the script:') }}
+    {{ code_line('sudo apt install charon-systemd strongswan-swanctl libcharon-extra-plugins libcharon-extauth-plugins') }}{% endcall %}
+  {% call step(_('Run the script')) %}{{ _('It writes the certificate and the connection to <code>/etc/swanctl</code>. The connection comes up at once and after every start.') }}
+    {{ code_line('sudo sh ' ~ file_name) }}{% endcall %}
+</ul>
+<details class="mt-2">
+  <summary class="text-secondary small">{{ _('On the desktop: NetworkManager') }}</summary>
+  <ol class="small text-secondary mt-2 mb-0">
+    <li><code>sudo apt install network-manager-strongswan</code></li>
+    <li>{{ _('Add a VPN of the type IPsec/IKEv2 (strongswan): address <code>%(host)s</code>, certificate <a href="%(url)s">ca.crt</a>.', host=info.host, url=files('ca.crt')) }}</li>
+    <li>{{ _('Authentication EAP, user name <code>%(name)s</code> and the password. Tick “Request an inner IP address”.', name=d.name) }}</li>
+  </ol>
+</details>
+{%- endmacro %}
+
+{% macro router_ikev2(files, file_name) -%}
+{{ bar('IKEv2', _('routers that support IKEv2 with user name and password'), [(files('script'), 'OpenWrt: ' ~ file_name, true), (files('ca.crt'), 'ca.crt', false)]) }}
+{{ fields([
+  (_('Remote address and remote ID'), info.host),
+  (_('Certificate authority'), _('import ca.crt')),
+  (_('Authentication'), _('EAP-MSCHAPv2, user name and identity %(name)s', name=d.name)),
+  (_('Virtual IP'), _('request one from the server')),
+  (_('Remote subnet'), '0.0.0.0/0 ' ~ _('(the server narrows it down)') if info.mode == 'split' else '0.0.0.0/0'),
+  (_('Phase 1 (IKE)'), 'AES-256 · SHA-256 · DH 14'),
+  (_('Phase 2 (ESP)'), 'AES-256-GCM · ' ~ _('or') ~ ' AES-256 · SHA-256'),
+]) }}
+<p class="text-secondary small mb-0">{{ _('To connect everything behind a router, add it as a site-to-site router instead. For routers that only know L2TP, see the next tab.') }}</p>
+{%- endmacro %}

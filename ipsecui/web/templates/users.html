@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, role_badge, avatar with context %}
+{% block title %}{{ _('Panel users') }}{% endblock %}
+{% block header %}
+{% call page_header(_('Panel users'), _('Who may log in here. This has nothing to do with VPN logins.')) %}
+  <a href="#" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#new-user">{{ icon('user-plus') }}{{ _('Add user') }}</a>
+{% endcall %}
+{% endblock %}
+{% block body %}
+<div class="row row-cards">
+  <div class="col-12">
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead><tr><th>{{ _('Login name') }}</th><th class="d-none d-md-table-cell">{{ _('Role') }}</th><th class="d-none d-md-table-cell">{{ _('Last login') }}</th><th class="d-none d-lg-table-cell">{{ _('Added') }}</th><th class="w-1"></th></tr></thead>
+          <tbody>
+          {% for login, a in accounts|dictsort %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center">
+                <span class="me-2">{{ avatar(a.name or login, a.role) }}</span>
+                <div class="text-truncate">
+                  <a href="{{ url_for('admin.user', login=login) }}" class="text-reset fw-medium">{{ login }}</a>{% if login == me.login %} <span class="badge bg-secondary-lt ms-1">{{ _('you') }}</span>{% endif %}
+                  {% if a.name %}<div class="small text-secondary">{{ a.name }}</div>{% endif %}
+                  <div class="d-md-none mt-1">{{ role_badge(a.role) }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="d-none d-md-table-cell">{{ role_badge(a.role) }}</td>
+            <td class="d-none d-md-table-cell small">{% if a.last_login %}{{ a.last_login|datetime }}<div class="text-secondary mono">{{ a.last_ip }}</div>{% else %}<span class="text-secondary">{{ _('never') }}</span>{% endif %}</td>
+            <td class="d-none d-lg-table-cell small text-secondary">{{ a.created|datetime }}{% if a.created_by %}<div>{{ a.created_by }}</div>{% endif %}</td>
+            <td><a href="{{ url_for('admin.user', login=login) }}" class="btn btn-sm">{{ icon('edit') }}{{ _('Edit') }}</a></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">{{ icon('lock-access') }}{{ _('Who may do what') }}</h3></div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table perm-table">
+          <thead><tr><th></th><th>{{ role_name('admin') }}</th><th>{{ role_name('user') }}</th></tr></thead>
+          <tbody>
+            {% for text, everyone in [(_('Devices: add, see passwords, download, disable, delete'), true), (_('Overview: server and all connections'), false), (_('Settings, logs, restarting services'), false), (_('Panel users'), false), (_('Own name and password'), true)] %}
+            <tr><td>{{ text }}</td><td>{{ icon('check', 'text-green') }}</td><td>{% if everyone %}{{ icon('check', 'text-green') }}{% else %}<span class="text-secondary">—</span>{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal modal-blur fade" id="new-user" tabindex="-1" aria-hidden="true"{{ ' data-autoshow' if open_new }}>
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form class="modal-content" method="post" action="{{ url_for('admin.add_user') }}" autocomplete="off">{{ csrf() }}
+      <div class="modal-header">
+        <h5 class="modal-title">{{ _('Add user') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Close') }}"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <label class="form-label required" for="u-login">{{ _('Login name') }}</label>
+            <input class="form-control" id="u-login" name="login" required minlength="2" maxlength="32" pattern="{{ patterns.LOGIN_PATTERN }}" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="u-name">{{ _('Full name') }}</label>
+            <input class="form-control" id="u-name" name="name" maxlength="60" placeholder="{{ _('optional') }}">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label required" for="u-pw">{{ _('Password') }}</label>
+            <input class="form-control" id="u-pw" type="password" name="password" required minlength="{{ min_password }}" autocomplete="new-password" placeholder="{{ _('at least %(num)s characters', num=min_password) }}">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label required" for="u-pw2">{{ _('Once more') }}</label>
+            <input class="form-control" id="u-pw2" type="password" name="again" required minlength="{{ min_password }}" autocomplete="new-password">
+          </div>
+        </div>
+        {% with role = 'user' %}{% include '_roles.html' %}{% endwith %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+        <button type="submit" class="btn btn-primary ms-auto">{{ icon('user-plus') }}{{ _('Add') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

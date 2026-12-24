@@ -1,0 +1,25 @@
+{# Expects `services` and `info`. `restart` adds the buttons. #}
+<div class="list-group list-group-flush">
+  {% for name, label, text in [('strongswan', 'strongSwan', _('IPsec, IKEv2 and site-to-site')), ('xl2tpd', 'xl2tpd', _('L2TP logins')), ('firewall', _('Firewall rules'), _('who may reach what'))] %}
+  {% set s = services[name] %}{% set colour = {'running': 'green', 'off': 'secondary'}.get(s.state, 'red') %}
+  <div class="list-group-item">
+    <div class="row align-items-center">
+      <div class="col-auto"><span class="status-dot {{ 'status-dot-animated' if s.state == 'running' }} bg-{{ colour }} d-block"></span></div>
+      <div class="col">
+        <div>{{ label }} <span class="text-secondary small">{{ text }}</span></div>
+        {% if s.detail %}<div class="text-danger small text-break">{{ s.detail }}</div>{% endif %}
+        {% if restart and s.since %}<div class="text-secondary small">{{ _('running for %(time)s', time=(state.now - s.since)|duration) }}</div>{% endif %}
+      </div>
+      <div class="col-auto">
+        {%- if restart and name != 'firewall' and s.state in ('running', 'stopped') %}
+        <form method="post" action="{{ url_for('admin.restart_service') }}" data-confirm="{{ _('Restart %(name)s? Its connections are cut and devices have to connect again.', name=label) }}" data-confirm-button="{{ _('Restart') }}" data-confirm-style="warning">{{ csrf() }}
+          <input type="hidden" name="name" value="{{ name }}">
+          <button class="btn btn-sm">{{ icon('refresh') }}{{ _('Restart') }}</button></form>
+        {%- else %}
+        <span class="badge bg-{{ colour }}-lt">{{ {'running': _('running'), 'off': _('off'), 'stopped': _('stopped'), 'unavailable': _('not available')}[s.state] }}</span>
+        {%- endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>

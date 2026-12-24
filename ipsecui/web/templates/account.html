@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, role_badge with context %}
+{% block title %}{{ _('My account') }}{% endblock %}
+{% block header %}{{ page_header(_('My account'), me.login, role_badge(me.role)) }}{% endblock %}
+{% block body %}
+<div class="row row-cards">
+  <div class="col-lg-7">
+    <form class="card" method="post">{{ csrf() }}<input type="hidden" name="what" value="password">
+      <div class="card-header"><h3 class="card-title">{{ icon('key') }}{{ _('Change password') }}</h3></div>
+      <div class="card-body">
+        <input type="hidden" name="username" value="{{ me.login }}" autocomplete="username">
+        <div class="mb-3">
+          <label class="form-label required" for="p-cur">{{ _('Current password') }}</label>
+          <input class="form-control" id="p-cur" type="password" name="current" required autocomplete="current-password">
+        </div>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label required" for="p-new">{{ _('New password') }}</label>
+            <input class="form-control" id="p-new" type="password" name="password" required minlength="{{ min_password }}" autocomplete="new-password" placeholder="{{ _('at least %(num)s characters', num=min_password) }}">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label required" for="p-again">{{ _('Once more') }}</label>
+            <input class="form-control" id="p-again" type="password" name="again" required minlength="{{ min_password }}" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="form-hint mt-3">{{ _('You are logged out everywhere and log in again with the new password.') }}
+          {% if is_admin %}{{ _('Forgotten it? On the server:') }} <code>docker exec -it ipsec-ui vpn panel-password {{ me.login }}</code>{% endif %}</div>
+      </div>
+      <div class="card-footer text-end"><button type="submit" class="btn btn-primary">{{ _('Change password') }}</button></div>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <form class="card" method="post">{{ csrf() }}<input type="hidden" name="what" value="name">
+      <div class="card-header"><h3 class="card-title">{{ icon('user') }}{{ _('Name') }}</h3></div>
+      <div class="card-body">
+        <div class="input-group">
+          <input class="form-control" name="name" maxlength="60" value="{{ me.name }}" placeholder="{{ _('shown at the top right') }}" aria-label="{{ _('Name') }}">
+          <button class="btn" type="submit">{{ _('Save') }}</button>
+        </div>
+        <div class="small text-secondary mt-3">{{ _('Last login') }}: {{ me.last_login|datetime }} · <span class="mono">{{ me.last_ip or '—' }}</span></div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

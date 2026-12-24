@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Log in') }}{% endblock %}
+{% block body %}
+<div class="card card-md">
+  <div class="card-body">
+    <h2 class="h2 text-center mb-4">{{ _('Log in') }}</h2>
+    <form method="post" autocomplete="on">{{ csrf() }}
+      <div class="mb-3">
+        <label class="form-label" for="username">{{ _('User name') }}</label>
+        <input class="form-control" id="username" type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+      </div>
+      <div class="mb-2">
+        <label class="form-label" for="password">{{ _('Password') }}</label>
+        <div class="input-group input-group-flat">
+          <input class="form-control" id="password" type="password" name="password" autocomplete="current-password" required>
+          <span class="input-group-text">
+            <a href="#" class="link-secondary" data-reveal="password" title="{{ _('Show or hide') }}" aria-label="{{ _('Show or hide') }}">{{ icon('eye', 'icon-eye') }}{{ icon('eye-off', 'icon-eye-off') }}</a>
+          </span>
+        </div>
+      </div>
+      <div class="form-footer">
+        <button type="submit" class="btn btn-primary w-100">{{ icon('login') }}{{ _('Log in') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

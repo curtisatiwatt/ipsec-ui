@@ -1,0 +1,13 @@
+{# Expects `role`: the current choice. #}
+<label class="form-label">{{ _('Role') }}</label>
+<div class="form-selectgroup form-selectgroup-boxes d-flex flex-column">
+  {% for value, text in [('user', _('Manages devices, nothing else.')), ('admin', _('May do everything.'))] %}
+  <label class="form-selectgroup-item flex-fill">
+    <input type="radio" name="role" value="{{ value }}" class="form-selectgroup-input"{{ ' checked' if role == value }}>
+    <span class="form-selectgroup-label d-flex align-items-center p-3 text-start">
+      <span class="me-3"><span class="form-selectgroup-check"></span></span>
+      <span><span class="fw-medium d-block">{{ role_name(value) }}</span><span class="text-secondary small">{{ text }}</span></span>
+    </span>
+  </label>
+  {% endfor %}
+</div>

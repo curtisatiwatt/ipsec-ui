@@ -1,0 +1,1208 @@
+# Translations template for ipsec-ui.
+# Copyright (C) 2026 the ipsec-ui contributors
+# This file is distributed under the same license as the ipsec-ui project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: ipsec-ui VERSION\n"
+"Report-Msgid-Bugs-To: https://github.com/curtisatiwatt/ipsec-ui/issues\n"
+"POT-Creation-Date: 2026-12-24 21:22+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-format
+msgid "%(host)s is a private address. Devices outside your own network cannot reach it: enter your public address, and forward UDP 500 and 4500 to this server in your router."
+msgstr ""
+
+#, python-format
+msgid "%(name)s is locked out."
+msgstr ""
+
+#, python-format
+msgid "%(name)s is ready. Choose what kind of device it is and follow the steps."
+msgstr ""
+
+#, python-format
+msgid "%(name)s is ready. Enter these values in the router."
+msgstr ""
+
+#, python-format
+msgid "%(name)s may connect again. Its password and configuration still work."
+msgstr ""
+
+#, python-format
+msgid "%(name)s was deleted and logged out."
+msgstr ""
+
+#, python-format
+msgid "%(name)s was deleted."
+msgstr ""
+
+#, python-format
+msgid "%(name)s was restarted."
+msgstr ""
+
+#, python-format
+msgid "%(name)s was updated and has to log in again."
+msgstr ""
+
+#, python-format
+msgid "%(name)s was updated."
+msgstr ""
+
+#, python-format
+msgid "%(num)s connection was closed."
+msgid_plural "%(num)s connections were closed."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)s d"
+msgstr ""
+
+#, python-format
+msgid "%(num)s device"
+msgid_plural "%(num)s devices"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)s disabled"
+msgid_plural "%(num)s disabled"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)s h"
+msgstr ""
+
+#, python-format
+msgid "%(num)s lines"
+msgstr ""
+
+#, python-format
+msgid "%(num)s min"
+msgstr ""
+
+#, python-format
+msgid "%(num)s s"
+msgstr ""
+
+#, python-format
+msgid "%(role)s %(name)s was created. Tell them the address of this panel, the login name and the password; they can change it under My account."
+msgstr ""
+
+#, python-format
+msgid "%(value)s is not an IPv4 address."
+msgstr ""
+
+#, python-format
+msgid "%(value)s is not an IPv4 subnet. Write it like 192.168.50.0/24."
+msgstr ""
+
+#, python-format
+msgid "%(value)s overlaps with %(other)s. Every network needs its own address range."
+msgstr ""
+
+msgid "(the server narrows it down)"
+msgstr ""
+
+msgid "1 / 5 / 15 min"
+msgstr ""
+
+#, python-format
+msgid "<a href=\"%(url)s\">Devices</a>"
+msgstr ""
+
+#, python-format
+msgid "<a href=\"%(url)s\">Panel users</a>"
+msgstr ""
+
+msgid "A computer, a phone, or a router that dials in with a user name and password. Gets one VPN address."
+msgstr ""
+
+msgid "A device"
+msgstr ""
+
+#, python-format
+msgid "A device named %(name)s already exists."
+msgstr ""
+
+msgid "A domain name that points to this server, or its public IPv4 address. A domain name is better: when the server moves, you change the DNS record and every device keeps working."
+msgstr ""
+
+msgid "A new password or role logs the user out everywhere."
+msgstr ""
+
+msgid "A site-to-site router"
+msgstr ""
+
+msgid "Account"
+msgstr ""
+
+msgid "Account menu"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+#, python-format
+msgid "Add a VPN of the type IPsec/IKEv2 (strongswan): address <code>%(host)s</code>, certificate <a href=\"%(url)s\">ca.crt</a>."
+msgstr ""
+
+msgid "Add device"
+msgstr ""
+
+msgid "Add user"
+msgstr ""
+
+msgid "Add your phone, a computer or a router. Each gets its own login."
+msgstr ""
+
+msgid "Added"
+msgstr ""
+
+#, python-format
+msgid "Added %(time)s"
+msgstr ""
+
+msgid "Added by"
+msgstr ""
+
+msgid "Address that devices connect to"
+msgstr ""
+
+msgid "Addresses that stay"
+msgstr ""
+
+msgid "Administration"
+msgstr ""
+
+msgid "Administrator"
+msgstr ""
+
+#, python-format
+msgid "All %(size)s device addresses are in use. Delete devices that are no longer needed."
+msgstr ""
+
+msgid "All VPN addresses"
+msgstr ""
+
+msgid "All good"
+msgstr ""
+
+msgid "All services"
+msgstr ""
+
+msgid "Also allow traffic between the VPN and the LAN in the router's firewall, without NAT."
+msgstr ""
+
+msgid "Also the user name for the VPN. Letters, digits and <code>. _ @ -</code>"
+msgstr ""
+
+msgid "An administrator has to finish the setup first."
+msgstr ""
+
+msgid "Are you sure?"
+msgstr ""
+
+msgid "Authentication"
+msgstr ""
+
+#, python-format
+msgid "Authentication EAP, user name <code>%(name)s</code> and the password. Tick “Request an inner IP address”."
+msgstr ""
+
+msgid "Back to the start"
+msgstr ""
+
+msgid "Backup"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Cancel the link"
+msgstr ""
+
+msgid "Certificate authority"
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "Change password"
+msgstr ""
+
+msgid "Change this? Devices that are already set up keep the old values and need a fresh download."
+msgstr ""
+
+msgid "Changed. Set the device up again with the new password."
+msgstr ""
+
+msgid "Choose what kind of device this is. This page works for a day; do not pass the link on."
+msgstr ""
+
+msgid "Choose your own"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+#, python-format
+msgid "Close this connection of %(name)s? A device that reconnects by itself may be back in seconds."
+msgstr ""
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connect"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Connected now"
+msgstr ""
+
+msgid "Connection"
+msgstr ""
+
+msgid "Connects the whole network behind a router. Everything in it keeps its own address."
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Copy the <code>data</code> directory next to compose.yaml. It contains everything, including private keys, so keep the copy safe."
+msgstr ""
+
+msgid "Copying failed. Select the text yourself."
+msgstr ""
+
+msgid "Create QR code and link"
+msgstr ""
+
+msgid "Current password"
+msgstr ""
+
+msgid "DNS servers for devices"
+msgstr ""
+
+msgid "Dark"
+msgstr ""
+
+msgid "Dark mode"
+msgstr ""
+
+msgid "Dead peer detection"
+msgstr ""
+
+msgid "Debian and Ubuntu; for others see the top of the script:"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+#, python-format
+msgid "Delete %(name)s for good? Its connection is closed and its configuration stops working. This cannot be undone."
+msgstr ""
+
+#, python-format
+msgid "Delete the panel user %(name)s? Devices they added stay as they are."
+msgstr ""
+
+msgid "Delete user"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Device addresses"
+msgstr ""
+
+msgid "Devices"
+msgstr ""
+
+msgid "Devices appear here as soon as they connect."
+msgstr ""
+
+msgid "Devices learn about this when they reconnect. Windows computers need a fresh copy of the script, and other site-to-site routers need the network among their remote subnets."
+msgstr ""
+
+msgid "Devices reach each other and the networks you add. Everything else, such as web browsing, goes straight to the internet as before. (Split tunnel)"
+msgstr ""
+
+msgid "Devices reach this server and the networks above, but not each other."
+msgstr ""
+
+msgid "Devices still have the old address or name. Set them up again with a fresh download."
+msgstr ""
+
+msgid "Devices: add, see passwords, download, disable, delete"
+msgstr ""
+
+msgid "Disable"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Disconnect"
+msgstr ""
+
+#, python-format
+msgid "Disconnect %(name)s"
+msgstr ""
+
+msgid "Disconnected. A device that reconnects by itself may be back in seconds. Disable it to keep it out."
+msgstr ""
+
+msgid "Disk"
+msgstr ""
+
+msgid "Download the profile"
+msgstr ""
+
+msgid "Download the profile on the phone and open it with the app, or use Import VPN profile in the app's menu. It holds the password, so do not pass it on."
+msgstr ""
+
+msgid "Download the script"
+msgstr ""
+
+msgid "Duration"
+msgstr ""
+
+#, python-format
+msgid "EAP-MSCHAPv2, user name and identity %(name)s"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter the subnet behind this router, for example 192.168.50.0/24."
+msgstr ""
+
+msgid "Every device keeps its VPN address, so you can bookmark a NAS or a printer at the other end."
+msgstr ""
+
+msgid "Everything"
+msgstr ""
+
+msgid "Everything that may connect: computers, phones and routers"
+msgstr ""
+
+msgid "Firewall rules"
+msgstr ""
+
+msgid "First steps"
+msgstr ""
+
+msgid "For example your home or office LAN. Devices in the VPN can then reach it. Separate several with commas. Networks of site-to-site routers are added automatically."
+msgstr ""
+
+msgid "Forgotten it? On the server:"
+msgstr ""
+
+msgid "Full name"
+msgstr ""
+
+msgid "Goes through the VPN now:"
+msgstr ""
+
+msgid "Good to know"
+msgstr ""
+
+msgid "Hour"
+msgstr ""
+
+msgid "How do devices reach this server?"
+msgstr ""
+
+msgid "IKEv2 devices"
+msgstr ""
+
+msgid "IPsec, IKEv2 and site-to-site"
+msgstr ""
+
+msgid "InHand (IR300 series), field by field"
+msgstr ""
+
+msgid "Install it"
+msgstr ""
+
+msgid "Install strongSwan"
+msgstr ""
+
+msgid "Install the app"
+msgstr ""
+
+msgid "Internet traffic goes through this server as well. For public Wi-Fi, or to appear at the location of the server. (Full tunnel, IPv4 only)"
+msgstr ""
+
+msgid "It holds the certificate, the user name and the password. Do not pass it on."
+msgstr ""
+
+msgid "It writes the certificate and the connection to <code>/etc/swanctl</code>. The connection comes up at once and after every start."
+msgstr ""
+
+msgid "Its kernel has no support for L2TP. On Ubuntu, install the package linux-modules-extra of your kernel, then restart the container."
+msgstr ""
+
+msgid "Keep devices apart"
+msgstr ""
+
+msgid "L2TP devices"
+msgstr ""
+
+msgid "L2TP is switched off."
+msgstr ""
+
+msgid "L2TP logins"
+msgstr ""
+
+msgid "Last login"
+msgstr ""
+
+msgid "Last seen"
+msgstr ""
+
+msgid "Light"
+msgstr ""
+
+msgid "Light mode"
+msgstr ""
+
+msgid "Lines"
+msgstr ""
+
+msgid "Load"
+msgstr ""
+
+msgid "Local ID"
+msgstr ""
+
+msgid "Local ID (this router)"
+msgstr ""
+
+msgid "Local subnet"
+msgstr ""
+
+#, python-format
+msgid "Lock %(name)s out? Its connection is closed. You can enable it again at any time."
+msgstr ""
+
+msgid "Log in"
+msgstr ""
+
+msgid "Log out"
+msgstr ""
+
+msgid "Login"
+msgstr ""
+
+msgid "Login name"
+msgstr ""
+
+msgid "Login names are 2-32 letters, digits and . _ @ -"
+msgstr ""
+
+msgid "Logs"
+msgstr ""
+
+msgid "Logs the user out at once. Devices they added stay as they are."
+msgstr ""
+
+msgid "Lost a phone? Disable that one device and nothing else changes. If two devices share a login, the one that connected last throws the other one out."
+msgstr ""
+
+msgid "Machine"
+msgstr ""
+
+msgid "Make a link that sets this device up without logging in here. As a QR code for a phone, or to send to someone else. It works for 24 hours."
+msgstr ""
+
+msgid "Make a new key? No L2TP device can connect until it has the new one."
+msgstr ""
+
+msgid "Manages devices, nothing else."
+msgstr ""
+
+msgid "May do everything."
+msgstr ""
+
+msgid "Memory"
+msgstr ""
+
+msgid "Menu"
+msgstr ""
+
+#, python-format
+msgid "More for %(name)s"
+msgstr ""
+
+msgid "My account"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Name of the connection on the devices"
+msgstr ""
+
+msgid "Name saved."
+msgstr ""
+
+msgid "Names are 1-63 letters, digits and . _ @ - and start with a letter or digit. They must not look like an IP address."
+msgstr ""
+
+msgid "Needs attention"
+msgstr ""
+
+msgid "New L2TP key. Every L2TP device needs it before it can connect again."
+msgstr ""
+
+msgid "New key"
+msgstr ""
+
+#, python-format
+msgid "New key for %(name)s"
+msgstr ""
+
+msgid "New password"
+msgstr ""
+
+#, python-format
+msgid "New password for %(name)s"
+msgstr ""
+
+msgid "Newest first"
+msgstr ""
+
+msgid "No devices yet"
+msgstr ""
+
+msgid "Nobody can change their own role; another administrator has to do it."
+msgstr ""
+
+msgid "Nobody is connected"
+msgstr ""
+
+msgid "Not available on this machine."
+msgstr ""
+
+msgid "Note"
+msgstr ""
+
+msgid "Note saved."
+msgstr ""
+
+msgid "Nothing here while a device tries to connect? Then its packets do not arrive: check that UDP 500 and 4500 are open in the firewall and in the cloud provider's security rules."
+msgstr ""
+
+msgid "Nothing logged"
+msgstr ""
+
+msgid "Offline"
+msgstr ""
+
+msgid "On the desktop: NetworkManager"
+msgstr ""
+
+msgid "Once more"
+msgstr ""
+
+msgid "One L2TP device per location."
+msgstr ""
+
+msgid "One device, one login"
+msgstr ""
+
+msgid "Only administrators may open this page."
+msgstr ""
+
+msgid "Only for routers that cannot do IKEv2. Switch it off if you have none: one service less to attack."
+msgstr ""
+
+msgid "Only for this router."
+msgstr ""
+
+msgid "Only the VPN itself"
+msgstr ""
+
+msgid "Open the profile with it"
+msgstr ""
+
+msgid "Other networks behind this server"
+msgstr ""
+
+msgid "Overview"
+msgstr ""
+
+msgid "Overview: server and all connections"
+msgstr ""
+
+msgid "Own name and password"
+msgstr ""
+
+msgid "PFS off, or DH 14"
+msgstr ""
+
+msgid "PPP authentication"
+msgstr ""
+
+msgid "Panel users"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Password changed. Log in with the new one."
+msgstr ""
+
+#, python-format
+msgid "Passwords are 8-128 characters: letters, digits and . _ ~ + = @ %% ! * , : -"
+msgstr ""
+
+msgid "Phase 1 (IKE)"
+msgstr ""
+
+msgid "Phase 2 (ESP)"
+msgstr ""
+
+#, python-format
+msgid "Points to %(address)s right now."
+msgstr ""
+
+msgid "Ports to open"
+msgstr ""
+
+msgid "Pre-shared key"
+msgstr ""
+
+msgid "Pre-shared key for L2TP"
+msgstr ""
+
+msgid "QR code of the link"
+msgstr ""
+
+msgid "Received from the device"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Remote ID"
+msgstr ""
+
+msgid "Remote ID (the server)"
+msgstr ""
+
+msgid "Remote address and remote ID"
+msgstr ""
+
+msgid "Remote subnet"
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+#, python-format
+msgid "Restart %(name)s? Its connections are cut and devices have to connect again."
+msgstr ""
+
+msgid "Right-click the Start button → Terminal (Admin), change to the download folder and run:"
+msgstr ""
+
+msgid "Role"
+msgstr ""
+
+msgid "Router"
+msgstr ""
+
+msgid "Router settings"
+msgstr ""
+
+msgid "Run it as administrator"
+msgstr ""
+
+msgid "Run the script"
+msgstr ""
+
+msgid "RutOS cannot log in to IKEv2 with a user name, so it uses L2TP over IPsec: first the L2TP client, then the IPsec tunnel around it."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Save &amp; Apply, then check"
+msgstr ""
+
+msgid "Save, then check"
+msgstr ""
+
+msgid "Saved, but strongSwan is not answering right now. The change takes effect as soon as it is back."
+msgstr ""
+
+msgid "Saved."
+msgstr ""
+
+msgid "Scan this with the phone, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login."
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Sent to the device"
+msgstr ""
+
+msgid "Server"
+msgstr ""
+
+#, python-format
+msgid "Server address <code>%(host)s</code>, IPSec identifier <code>%(name)s</code>, user name <code>%(name)s</code> and the password. Leave both certificate fields as they are: the phone knows the certificate from step 1."
+msgstr ""
+
+msgid "Server certificate until"
+msgstr ""
+
+msgid "Service"
+msgstr ""
+
+msgid "Services"
+msgstr ""
+
+msgid "Set by <code>VPN_HOST</code> in the container's environment."
+msgstr ""
+
+msgid "Set up"
+msgstr ""
+
+#, python-format
+msgid "Set up %(name)s"
+msgstr ""
+
+msgid "Set up a phone"
+msgstr ""
+
+msgid "Set up iPhones, iPads, Macs and Windows computers again with a fresh download. Everything else adapts when it reconnects."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+#, python-format
+msgid "Settings → Network &amp; internet → VPN → “%(title)s”. User name <code>%(name)s</code>, then the password."
+msgstr ""
+
+msgid "Settings → Network → VPN → Add, type <code>IKEv2/IPSec MSCHAPv2</code>."
+msgstr ""
+
+#, python-format
+msgid "Settings → Security → Encryption & credentials → Install a certificate → CA certificate: choose <a href=\"%(url)s\">ca.crt</a>."
+msgstr ""
+
+msgid "Settings → VPN."
+msgstr ""
+
+msgid "Settings, logs, restarting services"
+msgstr ""
+
+msgid "Setup links are good for one day. Ask for a new one."
+msgstr ""
+
+msgid "Show as table"
+msgstr ""
+
+msgid "Show or hide"
+msgstr ""
+
+msgid "Site-to-site"
+msgstr ""
+
+msgid "Sites"
+msgstr ""
+
+#, python-format
+msgid "Something went wrong: %(error)s"
+msgstr ""
+
+msgid "Start the VPN"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Subnet behind the router"
+msgstr ""
+
+msgid "Subnet saved. Change it in the router as well."
+msgstr ""
+
+msgid "Tap the profile. For a permanent connection, turn on “Always-on VPN” in Android's VPN settings."
+msgstr ""
+
+msgid "Teltonika (RutOS), field by field"
+msgstr ""
+
+msgid "That connection is already gone."
+msgstr ""
+
+msgid "That is not a domain name or public IPv4 address, such as vpn.example.com or 203.0.113.10."
+msgstr ""
+
+msgid "The VPN is running. Add your first device."
+msgstr ""
+
+msgid "The VPN service is not answering. Is the container still starting?"
+msgstr ""
+
+msgid "The VPN service took too long to answer."
+msgstr ""
+
+msgid "The connection is closed, and the device has to be set up again before it can come back."
+msgstr ""
+
+msgid "The connection shows up at the bottom of this page. Disable other IPsec tunnels to this server on the same router."
+msgstr ""
+
+msgid "The connection shows up at the bottom of this page. If not, the log says why."
+msgstr ""
+
+msgid "The current password is wrong."
+msgstr ""
+
+#, python-format
+msgid "The link begins with %(host)s, because that is how you opened this page. It only works for devices that can reach that address."
+msgstr ""
+
+msgid "The link no longer works."
+msgstr ""
+
+msgid "The name is 2-32 letters, digits, spaces and . _ -"
+msgstr ""
+
+msgid "The name of a site-to-site router cannot contain an @."
+msgstr ""
+
+msgid "The panel gets a certificate for this address, so your browser may ask once more whether you trust it."
+msgstr ""
+
+#, python-format
+msgid "The password needs at least %(num)s characters."
+msgstr ""
+
+#, python-format
+msgid "The router connects its whole network to the VPN. Nothing gets a new address: devices in the VPN reach <code>%(lan)s</code> as it is, and the other way round."
+msgstr ""
+
+msgid "The router puts an @ in front of the IDs. That is fine."
+msgstr ""
+
+msgid "The router's LAN. It must differ from every other network in the VPN. Separate several with commas."
+msgstr ""
+
+msgid "The same for all devices, and used by L2TP only."
+msgstr ""
+
+msgid "The same for every device. It adds the connection and the certificate, with stronger encryption than Windows chooses by itself."
+msgstr ""
+
+msgid "The server address is set by VPN_HOST in the container's environment. Change it there."
+msgstr ""
+
+msgid "The two passwords differ."
+msgstr ""
+
+#, python-format
+msgid "There already is a user named %(name)s."
+msgstr ""
+
+#, python-format
+msgid "There is no device named %(name)s."
+msgstr ""
+
+msgid "There is nothing at this address."
+msgstr ""
+
+msgid "This device is disabled and cannot connect. Everything below works again as soon as you enable it."
+msgstr ""
+
+msgid "This form has expired. Reload the page and try again."
+msgstr ""
+
+msgid "This is the only administrator."
+msgstr ""
+
+msgid "This link no longer works"
+msgstr ""
+
+msgid "This name does not resolve to an address."
+msgstr ""
+
+msgid "This panel"
+msgstr ""
+
+msgid "This server in the VPN"
+msgstr ""
+
+msgid "Three DNS servers at most."
+msgstr ""
+
+msgid "To connect everything behind a router, add it as a site-to-site router instead. For routers that only know L2TP, see the next tab."
+msgstr ""
+
+msgid "To open the router from other VPN devices"
+msgstr ""
+
+msgid "Too many failed attempts. Try again in 15 minutes."
+msgstr ""
+
+msgid "Too many requests. Wait a moment and try again."
+msgstr ""
+
+msgid "Traffic"
+msgstr ""
+
+msgid "Traffic per hour"
+msgstr ""
+
+#, python-format
+msgid "Traffic per hour over the last 24 hours. Received %(rx)s, sent %(tx)s in total."
+msgstr ""
+
+msgid "Traffic, 24 hours"
+msgstr ""
+
+msgid "Turn off “default route” or “send all traffic” in the router. This server only forwards VPN traffic, so the router would lose its internet connection."
+msgstr ""
+
+msgid "Two of them behind the same public address keep throwing each other out; that is how L2TP/IPsec works. Use IKEv2 or site-to-site for the second one."
+msgstr ""
+
+msgid "Two questions, then the VPN is running"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+#, python-format
+msgid "Under Network → Routing → Static routes, add a route to <code>%(net)s</code> over the L2TP interface. Then open <code>http://%(address)s</code> on a device in the VPN. If that fails, allow access to the web interface from the L2TP zone in the router's firewall."
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "User name"
+msgstr ""
+
+msgid "VPN address"
+msgstr ""
+
+msgid "VPN running for"
+msgstr ""
+
+msgid "VPN type"
+msgstr ""
+
+msgid "VPN → IPSec Tunnels → Add. Tick “Show Advanced Options” first, or some of the fields stay hidden."
+msgstr ""
+
+msgid "Virtual IP"
+msgstr ""
+
+msgid "Welcome"
+msgstr ""
+
+msgid "What should go through the VPN?"
+msgstr ""
+
+msgid "What to enter in the router"
+msgstr ""
+
+msgid "Who may do what"
+msgstr ""
+
+msgid "Who may log in here. This has nothing to do with VPN logins."
+msgstr ""
+
+msgid "Without an app: Android 11 and later"
+msgstr ""
+
+#, python-format
+msgid "Works until %(time)s. Anyone who has the link can connect as this device."
+msgstr ""
+
+msgid "Wrong user name or password."
+msgstr ""
+
+msgid "You are logged out everywhere and log in again with the new password."
+msgstr ""
+
+msgid "You are still using the password from the first start."
+msgstr ""
+
+msgid "all of them active"
+msgstr ""
+
+#, python-format
+msgid "at least %(num)s characters"
+msgstr ""
+
+msgid "built in: Windows 10 and 11"
+msgstr ""
+
+msgid "built in: iOS, iPadOS, macOS"
+msgstr ""
+
+msgid "copy it from “Login”"
+msgstr ""
+
+msgid "copy it from “Router settings”"
+msgstr ""
+
+msgid "for routers without IKEv2: ASUS, TP-Link, Teltonika and many others"
+msgstr ""
+
+msgid "from"
+msgstr ""
+
+#, python-format
+msgid "from %(address)s"
+msgstr ""
+
+msgid "iPhone and iPad: open the file in Safari, then go to Settings → Profile Downloaded → Install. Mac: double-click the file, then open System Settings → General → Device Management."
+msgstr ""
+
+msgid "import ca.crt"
+msgstr ""
+
+msgid "leave empty"
+msgstr ""
+
+msgid "leave empty for a random one"
+msgstr ""
+
+msgid "leave empty to keep it"
+msgstr ""
+
+#, python-format
+msgid "leave empty; if the log complains about the ID: %(address)s"
+msgstr ""
+
+msgid "never"
+msgstr ""
+
+msgid "none: devices keep their own"
+msgstr ""
+
+msgid "not available"
+msgstr ""
+
+msgid "not logged in yet"
+msgstr ""
+
+msgid "now"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "off while you are testing"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "on: all traffic goes through the VPN"
+msgstr ""
+
+msgid "optional"
+msgstr ""
+
+msgid "or"
+msgstr ""
+
+msgid "or automatic"
+msgstr ""
+
+msgid "pre-shared key"
+msgstr ""
+
+msgid "received"
+msgstr ""
+
+#, python-format
+msgid "received %(rx)s · sent %(tx)s"
+msgstr ""
+
+msgid "renewed automatically"
+msgstr ""
+
+msgid "request one from the server"
+msgstr ""
+
+msgid "routers that support IKEv2 with user name and password"
+msgstr ""
+
+msgid "running"
+msgstr ""
+
+#, python-format
+msgid "running for %(time)s"
+msgstr ""
+
+msgid "sent"
+msgstr ""
+
+msgid "shown at the top right"
+msgstr ""
+
+msgid "stopped"
+msgstr ""
+
+#, python-format
+msgid "strongSwan %(version)s"
+msgstr ""
+
+msgid "strongSwan is not running"
+msgstr ""
+
+msgid "strongSwan, on the command line"
+msgstr ""
+
+msgid "the L2TP instance from step 1, if the field is there"
+msgstr ""
+
+#, python-format
+msgid "up %(time)s"
+msgstr ""
+
+msgid "who may reach what"
+msgstr ""
+
+msgid "whose it is, or where it stands"
+msgstr ""
+
+msgid "with the free strongSwan app"
+msgstr ""
+
+msgid "you"
+msgstr ""
+
+msgid "“strongSwan VPN Client” from <a href=\"https://play.google.com/store/apps/details?id=org.strongswan.android\" target=\"_blank\" rel=\"noopener noreferrer\">Google Play</a> or <a href=\"https://f-droid.org/packages/org.strongswan.android/\" target=\"_blank\" rel=\"noopener noreferrer\">F-Droid</a>."
+msgstr ""
+

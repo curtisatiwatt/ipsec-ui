@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import page_header, copy_field, secret_field, device_state, sessions_table, step, code_line, fields with context %}
+{% import '_platforms.html' as platforms with context %}
+{% set site = d.kind == 'site' %}
+{%- macro files(what) %}{{ url_for('devices.file', name=d.name, what=what) }}{% endmacro %}
+{% block title %}{{ d.name }}{% endblock %}
+{% block header %}
+{% call page_header(d.name, _('<a href="%(url)s">Devices</a>', url=url_for('devices.index')), device_state(d, d.sessions)) %}
+  <a href="#" class="btn" data-bs-toggle="modal" data-bs-target="#new-password">{{ icon('key') }}{{ _('New key') if site else _('New password') }}</a>
+  {% if d.disabled %}
+  <form method="post" action="{{ url_for('devices.enable', name=d.name) }}" class="d-inline-flex">{{ csrf() }}
+    <button class="btn btn-success w-100">{{ icon('play') }}{{ _('Enable') }}</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('devices.disable', name=d.name) }}" class="d-inline-flex" data-confirm="{{ _('Lock %(name)s out? Its connection is closed. You can enable it again at any time.', name=d.name) }}" data-confirm-button="{{ _('Disable') }}" data-confirm-style="warning">{{ csrf() }}
+    <button class="btn btn-outline-warning w-100">{{ icon('ban') }}{{ _('Disable') }}</button></form>
+  {% endif %}
+  <form method="post" action="{{ url_for('devices.delete', name=d.name) }}" class="d-inline-flex" data-confirm="{{ _('Delete %(name)s for good? Its connection is closed and its configuration stops working. This cannot be undone.', name=d.name) }}" data-confirm-button="{{ _('Delete') }}">{{ csrf() }}
+    <button class="btn btn-outline-danger w-100">{{ icon('trash') }}{{ _('Delete') }}</button></form>
+{% endcall %}
+{% endblock %}
+{% block body %}
+{% if d.disabled %}
+<div class="alert alert-warning" role="alert">
+  <div class="alert-icon">{{ icon('ban', 'alert-icon') }}</div>
+  <div>{{ _('This device is disabled and cannot connect. Everything below works again as soon as you enable it.') }}</div>
+</div>
+{% endif %}
+
+<div class="row row-cards">
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">{{ icon('key') }}{{ _('Router settings') if site else _('Login') }}</h3></div>
+      <div class="card-body">
+        <div class="field-row"><label class="form-label" for="f-host">{{ _('Server') }}</label>{{ copy_field(info.host, 'f-host') }}</div>
+        {% if site %}
+        <div class="field-row"><label class="form-label" for="f-local">{{ _('Local ID (this router)') }}</label>{{ copy_field(d.name, 'f-local') }}</div>
+        <div class="field-row"><label class="form-label" for="f-remote">{{ _('Remote ID (the server)') }}</label>{{ copy_field(info.site_server_id, 'f-remote') }}</div>
+        <div class="field-row"><label class="form-label" for="f-key">{{ _('Pre-shared key') }}</label>{{ secret_field(d.key, 'f-key') }}
+          <div class="form-hint">{{ _('Only for this router.') }}</div></div>
+        <form method="post" action="{{ url_for('devices.lan', name=d.name) }}" class="field-row">{{ csrf() }}
+          <label class="form-label" for="f-lan">{{ _('Subnet behind the router') }}</label>
+          <div class="input-group"><input class="form-control mono" id="f-lan" name="lan" value="{{ d.lan|join(', ') }}" required autocapitalize="off" spellcheck="false">
+            <button class="btn" type="submit">{{ _('Save') }}</button></div>
+        </form>
+        {% else %}
+        <div class="field-row"><label class="form-label" for="f-name">{{ _('User name') }}</label>{{ copy_field(d.name, 'f-name') }}</div>
+        <div class="field-row"><label class="form-label" for="f-password">{{ _('Password') }}</label>{{ secret_field(d.password, 'f-password') }}</div>
+        <div class="row g-2 field-row">
+          <div class="col-sm"><label class="form-label" for="f-ip">{{ _('VPN address') }}{{ ' · IKEv2' if info.l2tp.works }}</label>{{ copy_field(d.ikev2_address, 'f-ip') }}</div>
+          {% if info.l2tp.works %}<div class="col-sm"><label class="form-label" for="f-ip2">{{ _('VPN address') }} · L2TP</label>{{ copy_field(d.l2tp_address, 'f-ip2') }}</div>{% endif %}
+        </div>
+        {% if info.l2tp.works %}
+        <div class="field-row"><label class="form-label" for="f-psk">{{ _('Pre-shared key for L2TP') }}</label>{{ secret_field(d.psk, 'f-psk') }}
+          <div class="form-hint">{{ _('The same for all devices, and used by L2TP only.') }}</div></div>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">{{ icon('edit') }}{{ _('Note') }}</h3></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('devices.note', name=d.name) }}">{{ csrf() }}
+          <div class="input-group">
+            <input class="form-control" name="note" maxlength="120" value="{{ d.note }}" placeholder="{{ _('whose it is, or where it stands') }}" aria-label="{{ _('Note') }}">
+            <button class="btn" type="submit">{{ _('Save') }}</button>
+          </div>
+        </form>
+        <div class="small text-secondary mt-3">
+          {{ _('Added %(time)s', time=d.created|datetime) }}{% if d.created_by %} · {{ d.created_by }}{% endif %}<br>
+          {{ _('Last seen') }}: {% if d.sessions %}{{ _('now') }}{% elif d.last_seen %}{{ d.last_seen.time|datetime }} · <span class="mono">{{ d.last_seen.remote }}</span>{% else %}{{ _('never') }}{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if site %}{% include '_site.html' %}{% else %}
+    <div class="card mb-3">
+      <div class="card-header">
+        <ul class="nav nav-tabs card-header-tabs nav-tabs-scroll" data-bs-toggle="tabs" role="tablist">
+          {%- set tabs = [('apple', 'apple', 'iPhone · Mac'), ('android', 'android', 'Android'), ('windows', 'windows', 'Windows'), ('linux', 'linux', 'Linux'), ('router', 'router', _('Router'))] %}
+          {%- if info.l2tp.works %}{% set tabs = tabs + [('l2tp', 'router', 'L2TP')] %}{% endif %}
+          {% for id, ic, label in tabs %}
+          <li class="nav-item" role="presentation"><a href="#on-{{ id }}" class="nav-link {{ 'active' if loop.first }}" data-bs-toggle="tab" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ icon(ic, 'me-1') }}{{ label }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="card-body">
+        <div class="tab-content">
+          <div class="tab-pane active show" id="on-apple" role="tabpanel">{{ platforms.apple(files) }}</div>
+          <div class="tab-pane" id="on-android" role="tabpanel">{{ platforms.android(files) }}</div>
+          <div class="tab-pane" id="on-windows" role="tabpanel">{{ platforms.windows(files, windows_file) }}</div>
+          <div class="tab-pane" id="on-linux" role="tabpanel">{{ platforms.linux(files, script_file) }}</div>
+          <div class="tab-pane" id="on-router" role="tabpanel">{{ platforms.router_ikev2(files, script_file) }}</div>
+          {% if info.l2tp.works %}<div class="tab-pane" id="on-l2tp" role="tabpanel">{% include '_l2tp.html' %}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% if not site and not d.disabled %}
+    <div class="card" id="link">
+      <div class="card-header"><h3 class="card-title">{{ icon('qrcode') }}{{ _('Set up a phone') }}</h3></div>
+      <div class="card-body">
+        {% if link_url %}
+        <div class="d-flex flex-wrap gap-3 align-items-center">
+          {% if link_qr %}<div class="qr" role="img" aria-label="{{ _('QR code of the link') }}">{{ link_qr }}</div>{% endif %}
+          <div class="flex-fill link-side">
+            <p class="small mb-2">{{ _('Scan this with the phone, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login.') }}</p>
+            {{ copy_field(link_url, 'f-link') }}
+            <div class="small text-secondary mt-2">{{ _('Works until %(time)s. Anyone who has the link can connect as this device.', time=link_expires|datetime) }}</div>
+            {% if link_host %}<div class="small text-danger mt-2">{{ _('The link begins with %(host)s, because that is how you opened this page. It only works for devices that can reach that address.', host=link_host) }}</div>{% endif %}
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('devices.revoke_link', name=d.name) }}" class="mt-3">{{ csrf() }}
+          <button class="btn btn-sm">{{ icon('unlink') }}{{ _('Cancel the link') }}</button></form>
+        {% else %}
+        <p class="text-secondary small">{{ _('Make a link that sets this device up without logging in here. As a QR code for a phone, or to send to someone else. It works for 24 hours.') }}</p>
+        <form method="post" action="{{ url_for('devices.create_link', name=d.name) }}">{{ csrf() }}
+          <button class="btn btn-primary">{{ icon('qrcode') }}{{ _('Create QR code and link') }}</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">{{ icon('plug') }}{{ _('Connection') }}</h3>
+        <div class="card-actions"><a class="btn btn-sm" href="{{ url_for('devices.page', name=d.name) }}">{{ icon('refresh') }}{{ _('Refresh') }}</a></div></div>
+      {{ sessions_table(d.sessions, 'device') }}
+    </div>
+  </div>
+</div>
+
+<div class="modal modal-blur fade" id="new-password" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form class="modal-content" method="post" action="{{ url_for('devices.password', name=d.name) }}" autocomplete="off">{{ csrf() }}
+      <div class="modal-header">
+        <h5 class="modal-title">{{ _('New key for %(name)s', name=d.name) if site else _('New password for %(name)s', name=d.name) }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Close') }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-secondary">{{ _('The connection is closed, and the device has to be set up again before it can come back.') }}</p>
+        <label class="form-label" for="p-new">{{ _('Pre-shared key') if site else _('Password') }}</label>
+        <input class="form-control mono" id="p-new" name="password" minlength="8" maxlength="128" pattern="{{ patterns.PASSWORD_PATTERN }}" placeholder="{{ _('leave empty for a random one') }}" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+        <button type="submit" class="btn btn-warning ms-auto">{{ icon('key') }}{{ _('Change') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
