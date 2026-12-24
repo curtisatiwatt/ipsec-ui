@@ -69,7 +69,7 @@ UDP 500 and 4500 are fixed by the IPsec standard, so there can only be one IPsec
 
 All addresses come from one range, `10.86.0.0/16`:
 
-| | |
+| Range | For |
 |---|---|
 | `10.86.0.0/24` | the container's Docker network |
 | `10.86.1.0/24` | IKEv2 devices, the server itself is `10.86.1.1` |
@@ -123,7 +123,7 @@ Every device has its own page in the panel, with the files and the steps for its
 
 Most of it is in the panel. A few things have to be known before the container starts. They go into a file named `.env` next to `compose.yaml`; run `docker compose up -d` after a change.
 
-| Variable | Default | |
+| Variable | Default | What it does |
 |---|---|---|
 | `VPN_HOST` | asked in the panel | the domain name or IPv4 address devices connect to |
 | `ADMIN_PASSWORD` | random, see the log | first password of `admin`, at least 10 characters, in single quotes; no effect later on |
