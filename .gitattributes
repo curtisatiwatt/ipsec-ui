@@ -1,0 +1,4 @@
+# Scripts end up in Linux containers: no Windows line ends, wherever they are checked out
+* text=auto eol=lf
+*.png binary
+ipsecui/web/static/vendor/** -diff linguist-vendored
