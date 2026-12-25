@@ -60,6 +60,7 @@ class Engine:
 
         self.processes = {}                     # name -> Process, filled in by main()
         self.on_certificate = lambda: None      # called when the panel's certificate changed
+        self.panel_answers = lambda: True       # whether somebody could open the panel now
         self.address, self._resolved = "", ""   # what the host name resolves to, and which name that was
         self.last_seen = self._load_stats()
         self.traffic = collections.deque(maxlen=SAMPLES)
@@ -390,9 +391,12 @@ class Engine:
         }
 
     def health(self):
-        """For Docker's health check: raises unless everything that should run does."""
+        """For Docker's health check: raises unless everything that should run does. "docker compose up
+        --wait" waits for this, and people open the panel right afterwards, with the password from the log."""
         self.swan.wait_until_up(timeout=3)
         down = [n for n, p in self.processes.items() if p.wanted and not p.running]
+        if not down and not self.panel_answers():
+            down = ["panel (no answer)"]
         if down:
             raise ApiError("not_running", names=", ".join(down))
         return "ok"

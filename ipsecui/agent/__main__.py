@@ -103,7 +103,7 @@ def main():
     frontend = Frontend(RUN_DIR, engine.pki, log, user.pw_uid, group.gr_gid, gateway=engine.plan.gateway,
                         behind_proxy=behind_proxy, certificate=supplied_certificate(os.environ),
                         env={} if os.path.exists(panel_data + "/accounts.json") else password)
-    engine.on_certificate = frontend.refresh_certificate
+    engine.on_certificate, engine.panel_answers = frontend.refresh_certificate, frontend.answers
 
     def strongswan_started():
         engine.swan.wait_until_up()

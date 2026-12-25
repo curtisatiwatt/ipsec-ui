@@ -253,6 +253,15 @@ def test_changes_are_complete_even_without_strongswan(server):
     assert not server.processes["xl2tpd"].running
 
 
+def test_healthy_means_that_the_panel_can_be_opened(server):
+    assert server.health() == "ok"
+    server.panel_answers = lambda: False
+    assert "panel" in refused("not_running", server.health).params["names"]
+    server.panel_answers = lambda: True
+    server.processes["nginx"].running = False
+    assert refused("not_running", server.health).params == {"names": "nginx"}
+
+
 def test_unavailable_l2tp(server):
     server.ppp_problem = "the kernel module l2tp_ppp is missing"
     server.switch_l2tp()

@@ -2,8 +2,11 @@
 
 Both run as the unprivileged user; the port is above 1024 on purpose.
 """
+import http.client
 import os
+import ssl
 import threading
+import time
 
 from .store import write_private
 from .supervisor import Process
@@ -140,6 +143,24 @@ class Frontend:
             write_private(target, data, self.gid)
             changed = True
         return changed
+
+    def answers(self, timeout=3):
+        """Whether the panel can be opened, waiting a little if it is just starting."""
+        deadline = time.monotonic() + timeout
+        context = ssl._create_unverified_context()          # noqa: S323 (we are talking to ourselves)
+        while True:
+            conn = http.client.HTTPSConnection(self.gateway, PORT, timeout=2, context=context)
+            try:
+                conn.request("GET", "/")
+                if conn.getresponse().status < 500:         # nginx says 502 as long as Flask is not there
+                    return True
+            except (OSError, http.client.HTTPException):
+                pass
+            finally:
+                conn.close()
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.2)
 
     def refresh_certificate(self):
         """Called when our own certificate was renewed, and now and then for a supplied one."""

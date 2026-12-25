@@ -106,7 +106,6 @@ class Server:
     def restart(self):
         run("docker", "restart", self.id)
         self.healthy()
-        wait_for("the panel", Panel.up)
 
     def sh(self, script):
         return run("docker", "exec", self.id, "sh", "-c", script)
@@ -248,7 +247,8 @@ def tests():
     section("First start")
     log = server.log()
     password = re.search(r"Password\s+(\S+)", log)
-    check("the log shows the first password", password)
+    check("the log shows the first password as soon as the container is healthy", password)
+    check("and the panel is there", Panel.up())
     check("the firewall is up", "firewall rules loaded (iptables-%s)" % ("legacy" if os.environ.get("LEGACY") else "nft") in log)
     panel = Panel()
     check("a wrong password is refused", not panel.login("admin", "wrong-password"))
@@ -509,7 +509,7 @@ def tests():
     def status(box, url):
         """What the login page answers, 000 if nobody does"""
         return box.sh("curl -sk -m 3 -o /dev/null -w '%%{http_code}' %s/login || true" % url)
-    check("the panel speaks plain http with the proxy", wait_for("nginx", lambda: status(impostor, "http://%s:9500" % SERVER) == "200"))
+    check("the panel speaks plain http with the proxy", status(impostor, "http://%s:9500" % SERVER) == "200")
     check("https inside the VPN", status(phone, "https://%s.1.1:9500" % PREFIX) == "200")
     check("where nobody gets past the proxy", status(phone, "http://%s:9500" % address) == "000" and phone.reaches(address))
 
@@ -593,7 +593,6 @@ def main():
         for name, net in LANS.items():
             run("docker", "network", "create", "--internal", "--subnet", net + ".0/24", "--gateway", net + ".254", "%s_%s" % (PROJECT, name))
         server.start()
-        wait_for("the panel", Panel.up)
         tests()
     except Exception as exc:
         crashed = exc
