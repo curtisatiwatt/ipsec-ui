@@ -29,14 +29,23 @@ jobs:
           line=$(grep -m 1 '^mkdir -p ~/ipsec-ui' README.md)
           grep -qxF "$line" README.zh-CN.md
           echo "$line"
-          bash -c "$line" | tee /tmp/log
-      - name: It is up, and the log says how to get in
+          for attempt in 1 2 3; do            # GitHub's own servers have their moments
+            echo "attempt $attempt"
+            bash -c "$line" | tee /tmp/log
+            docker inspect ipsec-ui >/dev/null 2>&1 && break
+            sleep 30
+          done
+      # one step for each, so that the page of the run says what is missing
+      - name: It is up
         run: |
           docker exec ipsec-ui vpn status
           docker exec ipsec-ui vpn health
-          grep -E 'Password +[A-Za-z0-9_-]{10,}' /tmp/log
-          curl -fsSk https://127.0.0.1:9500/login | grep -q 'name="password"'
-          sudo ss -ulpn | grep -E ':(500|4500) '
+      - name: The log showed the first password
+        run: grep -E 'Password +[A-Za-z0-9_-]{10,}' /tmp/log
+      - name: The panel opens
+        run: curl -fsSk https://127.0.0.1:9500/login | grep -q 'name="password"'
+      - name: The VPN has its ports
+        run: sudo ss -ulpn | grep -E ':(500|4500) '
       - name: Pasting it again changes nothing
         run: |
           before=$(sudo sha256sum ~/ipsec-ui/data/pki/ca.crt)

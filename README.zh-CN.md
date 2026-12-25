@@ -39,7 +39,7 @@ iPhone、Mac、Windows 用系统自带的 VPN 就能连，路由器可以把整�
 需要一台装好 [Docker](https://docs.docker.com/engine/install/) 的 Linux 服务器，有公网 IPv4 地址（或者前面的路由器能转发两个端口）。一行命令：
 
 ```bash
-mkdir -p ~/ipsec-ui && cd ~/ipsec-ui && curl -fsSLO https://raw.githubusercontent.com/curtisatiwatt/ipsec-ui/main/compose.yaml && docker compose up -d --wait; docker compose logs
+mkdir -p ~/ipsec-ui && cd ~/ipsec-ui && curl -fsSLO --retry 5 https://raw.githubusercontent.com/curtisatiwatt/ipsec-ui/main/compose.yaml && docker compose up -d --wait; docker compose logs
 ```
 
 （当前用户没有 Docker 权限的话，两处 `docker` 前面都加 `sudo`。）最后几行会显示面板的初始密码。然后：

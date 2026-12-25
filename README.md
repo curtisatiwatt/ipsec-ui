@@ -39,7 +39,7 @@ iPhones, Macs and Windows PCs connect with the VPN client they already have. Rou
 You need a Linux server with [Docker](https://docs.docker.com/engine/install/) and a public IPv4 address (or a router that forwards two ports). One line:
 
 ```bash
-mkdir -p ~/ipsec-ui && cd ~/ipsec-ui && curl -fsSLO https://raw.githubusercontent.com/curtisatiwatt/ipsec-ui/main/compose.yaml && docker compose up -d --wait; docker compose logs
+mkdir -p ~/ipsec-ui && cd ~/ipsec-ui && curl -fsSLO --retry 5 https://raw.githubusercontent.com/curtisatiwatt/ipsec-ui/main/compose.yaml && docker compose up -d --wait; docker compose logs
 ```
 
 (With `sudo` in front of both `docker` if your user may not use Docker.) The last lines show the panel's first password. Then:

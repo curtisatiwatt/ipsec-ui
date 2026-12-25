@@ -4,7 +4,8 @@ Versions follow [semantic versioning](https://semver.org): a new major version i
 
 ## 1.2.1 - 2026-12-25
 
-- **The first password is always there when the installation is done.** The container called itself healthy a moment before the panel was ready. On some machines, the line from the README then ended without showing the password, and the browser found no panel for another second or two
+- **The first password is always there when the installation is done.** The container called itself healthy a moment before the panel was ready. On a slow machine, the line from the README could end without showing the password
+- The line from the README tries the download again when GitHub does not answer at first
 
 ## 1.2.0 - 2026-12-25
 
