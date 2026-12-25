@@ -2,6 +2,30 @@
 
 Versions follow [semantic versioning](https://semver.org): a new major version if you have to do something when updating.
 
+## 1.2.0 - 2026-12-25
+
+A review of 1.1.0 found some holes and rough edges. Please update.
+
+Security:
+
+- **Devices no longer reach the server underneath.** All of its services were open to them at `10.86.0.1`, even with a split tunnel. If you need that, for SSH for example, add `10.86.0.1/32` under Settings → Other networks behind this server
+- **Nor its cloud credentials.** With a full tunnel, devices could read what cloud providers tell a server about itself at `169.254.169.254`
+- A device with a tunnel setting of its own left it behind when it was deleted, and the next device with the same address got it
+- Data for a site-to-site router that was disabled could leave the server without encryption
+- Setup links end with the password they were made for, also when it is changed on the command line. Before, a link that had got into the wrong hands showed the new password
+- With `BEHIND_PROXY=1`, devices in the VPN could get around the limit for failed logins
+- Panel users who are not administrators look after people's devices. Site-to-site routers, and what goes through the VPN, are up to administrators now
+- Logging out also ends copies of the login cookie
+
+Better:
+
+- **From full to split tunnel without a dead end.** Devices that still sent everything through the VPN had no internet access until they reconnected. Now they are disconnected, and get the new setting with the next connection
+- Every L2TP router gets the name servers that go with its own tunnel setting
+- The panel comes back by itself when its web server crashes
+- Everything fits on small screens, also with long device names, and the numbers in the traffic chart stay when you tap on it
+- `compose.yaml` stays on version 1 of the image and takes fewer rights. The one you have keeps working; to get the new one, repeat the line from the README
+- The README explains how to use a reverse proxy that runs in a container, too
+
 ## 1.1.0 - 2026-12-25
 
 Tried on real Windows, macOS and Android systems, and better for it.

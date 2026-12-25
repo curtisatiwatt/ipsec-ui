@@ -29,7 +29,7 @@ iPhones, Macs and Windows PCs connect with the VPN client they already have. Rou
 - **You decide what goes through the VPN.** Everything, as with most VPNs, or only the traffic for your own networks. [One click](#full-or-split-tunnel) for all devices, or different for a single one.
 - **Extra networks behind the server**, your own DNS servers, devices kept apart: all of it a switch in the panel.
 - **Lock a lost phone out with one click.** Its connection is closed at once, everyone else stays connected.
-- **A panel for people**: English and Chinese, light and dark, made for phones as well, with a second role for colleagues who only manage devices.
+- **A panel for people**: English and Chinese, light and dark, made for phones as well, with a second role for colleagues who only look after people's devices.
 - **Small and contained.** A 30 MB download, about 60 MB of memory, no privileged mode, no host network, nothing changed on your server.
 
 **Why IPsec, when there is WireGuard?** If you can install an app on every device, WireGuard is simpler. IPsec is for all the others: devices that should work with what is built in, and routers, firewalls and industrial equipment that speak nothing else.
@@ -46,7 +46,7 @@ mkdir -p ~/ipsec-ui && cd ~/ipsec-ui && curl -fsSLO https://raw.githubuserconten
 
 1. Open **`https://your-server:9500`**. The browser warns about the certificate, because your server made it itself. Continue.
 2. Log in as `admin` and answer two questions: how devices reach the server, and what should go through the VPN.
-3. Add a device, scan its QR code, done.
+3. Add a device. For a phone, create the QR code on the device's page, scan it with the phone's camera and follow the steps.
 
 > [!TIP]
 > Use a domain name for the server's address if you have one. When the server moves, you change one DNS record and every device keeps working.
@@ -90,7 +90,7 @@ It was picked because the usual suspects are somewhere else:
 | `10.88.0.0/16`, `10.89.0.0/16` | Podman |
 | `10.0.0.0/16`, `172.31.0.0/16`, `10.128.0.0/9` | default networks of Azure and Oracle, AWS, Google Cloud |
 
-Is `10.86` taken in your network after all? Set `VPN_PREFIX` **before** you add devices, because their addresses change with it.
+Is `10.86` taken in your network after all? Set `VPN_PREFIX` **before** you add devices, because their addresses change with it. The server moves along: with `10.87` it is `10.87.1.1`.
 
 ## Connecting devices
 
@@ -136,9 +136,9 @@ Tried with macOS 15, Windows Server 2025 and 2022 (the siblings of Windows 11 an
 - **For all devices**: one click on the overview page.
 - **For one device**: on its page. The phone sends everything, the office PC only what is meant for the office.
 - **Before the first start**: `VPN_MODE=split` in `.env`.
-- **On the command line**: `docker exec ipsec-ui vpn mode split`, or `vpn mode split office-pc`.
+- **On the command line**: `docker exec ipsec-ui vpn mode split`, for one device `docker exec ipsec-ui vpn mode split office-pc`.
 
-Devices follow the next time they connect.
+Devices follow the next time they connect. After a change to the split tunnel, those that still send everything through the VPN are disconnected, because their internet access would stop otherwise.
 
 ## Settings
 
@@ -150,7 +150,7 @@ Most of it is in the panel. A few things have to be known before the container s
 | `ADMIN_PASSWORD` | random, see the log | first password of `admin`, at least 10 characters, in single quotes; no effect later on |
 | `VPN_MODE` | `full` | what devices send through the VPN: `full` or `split`; no effect after the first start, see [above](#full-or-split-tunnel) |
 | `PANEL_PORT` | `9500` | port of the panel; `127.0.0.1:9500` hides it from the internet |
-| `VPN_PREFIX` | `10.86` | the first two numbers of all VPN addresses |
+| `VPN_PREFIX` | `10.86` | the first two numbers of all VPN addresses: `10.x`, `172.16` to `172.31` or `192.168` |
 | `BEHIND_PROXY` | | `1` if a reverse proxy does HTTPS for the panel |
 | `PANEL_CERT`, `PANEL_KEY` | | your own certificate for the panel: paths inside the container |
 | `TZ` | `UTC` | time zone of the log |
@@ -174,6 +174,20 @@ vpn-panel.example.com {
 ```
 
 Other proxies have to pass on the headers `Host` and `X-Forwarded-For`. A proxy can only carry the panel; UDP 500 and 4500 go straight to the container.
+
+**Is the proxy a container, too?** Then it cannot reach `127.0.0.1` of the server. Keep the two lines above, connect ipsec-ui to the proxy's network with a `compose.override.yaml`, and let the proxy forward to `ipsec-ui:9500`:
+
+```yaml
+services:
+  ipsec-ui:
+    networks: [vpn, proxy]
+
+networks:
+  proxy:
+    external: true          # called "proxy" here: put in the name of your proxy's network
+```
+
+With a full tunnel, devices in the VPN can then reach the other containers in that network.
 </details>
 
 <details>
@@ -217,18 +231,19 @@ docker exec ipsec-ui vpn add warehouse --site 192.168.50.0/24
 docker exec -it ipsec-ui vpn panel-password       # forgot the panel's password
 ```
 
-- **Backup**: copy the directory with `compose.yaml`, `.env` and `data/`. That is all there is. It contains private keys and passwords, so keep the copy safe.
+- **Backup**: copy the directory with `compose.yaml`, `.env` and `data/`, for example with `sudo cp -a ~/ipsec-ui ~/ipsec-ui-backup`. That is all there is. It contains private keys and passwords, so `data/` belongs to root: keep the copy just as safe.
 - **Move to another server**: put the copy there, run `docker compose up -d` and change the DNS record.
-- **Updates**: the image is rebuilt every week with the security fixes of Alpine Linux. Your data stays compatible.
-- **Uninstall**: `docker compose down --rmi all`, then delete the directory. Nothing else was changed on your server.
+- **Updates**: the image is rebuilt every week with the security fixes of Alpine Linux. Your data stays compatible. `compose.yaml` stays on version 1: should there ever be a version 2 that needs your attention, it does not come by itself.
+- **Uninstall**: `docker compose down --rmi all`, then `sudo rm -r ~/ipsec-ui`. Nothing else was changed on your server.
 
 ## Security
 
 - **IKEv2 devices** use AES-256-GCM or ChaCha20-Poly1305 with SHA-2 and modern key exchange. The server proves itself with a certificate before a device sends anything, and every device has its own random password.
 - **Site-to-site routers** have a key each. Nobody can pose as one of them with another key.
 - **Nothing leaves in clear.** What is meant for a device goes through its tunnel or not at all, also in the moment it loses its connection.
+- **Devices reach what you chose, and nothing else.** With a split tunnel that is each other, the panel and the networks you added, not the other services of the server. With a full tunnel it is all the server itself can reach, except for the address where a cloud keeps the server's credentials.
 - **L2TP/IPsec** is there for old equipment. It relies on one shared key and weaker algorithms. If you have no such router, switch it off in the settings.
-- **The panel** runs as an ordinary user without any rights to the network. A small program next to it accepts a fixed list of commands and checks every value. Logins are throttled, passwords are stored with scrypt.
+- **The panel** runs as an ordinary user without any rights to the network. A small program next to it accepts a fixed list of commands and checks every value. Logins are throttled, passwords are stored with scrypt. Only administrators decide where traffic goes.
 - **The container** gets one additional right, `NET_ADMIN`, and that only for its own network. Its file system is read-only. All software in it comes from Alpine's signed packages.
 - **Mind the `data` directory.** Device passwords are in there in plain text, because the login method that all systems have built in (MSCHAPv2) requires that. It is readable by root only; treat backups the same way.
 
@@ -236,11 +251,11 @@ Found a hole? Please [report it privately](SECURITY.md).
 
 ## Limits
 
-- IPv4 only, inside the tunnel and out. With a full tunnel, whatever a device reaches over IPv6 goes past the VPN. The Android app blocks it instead, if the full tunnel was chosen before you made its profile.
+- IPv4 only, inside the tunnel and out. With a full tunnel, whatever a device reaches over IPv6 goes past the VPN. The Android app blocks it instead. That is part of its profile, so import a new one after a change between full and split tunnel.
 - 190 devices per server, plus any number of site-to-site routers. One login is one device: a second connection with the same login replaces the first.
 - Only one L2TP device behind the same public address. That is how L2TP/IPsec works; IKEv2 has no such limit.
 - L2TP needs kernel modules that small cloud kernels leave out. The panel tells you if that is the case. IKEv2 and site-to-site work anyway.
-- A change in the panel reaches a device the next time it connects. Only a new server address, VPN name or password means installing the profile or running the file again.
+- A change in the panel reaches a device the next time it connects. Only a new server address, VPN name or password means installing the profile or running the script again.
 - Windows takes about 30 networks from the server. If you have more, the log names those that did not fit.
 - Linux servers only. Docker Desktop on a Mac or on Windows is fine for a look at the panel, not for a VPN server.
 
@@ -267,8 +282,8 @@ Found a hole? Please [report it privately](SECURITY.md).
 - **“no EAP key found” or “EAP method failed”**: wrong name or password, or the device is disabled.
 - **“no proposal chosen”**: the router offers only outdated encryption. Choose AES-256, SHA-256 and DH group 14 in it.
 - **iPhone or Mac: “authentication failed”** after the server's address was changed: install the new profile.
-- **Windows: error 13801, 13868 or 809**: the certificate is missing, the encryption settings do not match, or the ports are blocked. The file from the panel takes care of the first two.
-- **Windows refuses to run the file**: right-click it, choose Properties and tick Unblock.
+- **Windows: error 13801, 13868 or 809**: the certificate is missing, the encryption settings do not match, or the ports are blocked. The script from the panel takes care of the first two.
+- **Windows refuses to run the script**: right-click it, choose Properties and tick Unblock.
 </details>
 
 <details>
@@ -277,6 +292,7 @@ Found a hole? Please [report it privately](SECURITY.md).
 <br>
 
 - Is the network you want to reach under Settings → Other networks behind this server?
+- Is it the server itself, for example for SSH? Add `10.86.0.1/32` there. In the VPN, `10.86.1.1` is only the panel.
 - Does the network you are in use the same addresses as the one you want to reach? Two networks with `192.168.1.0/24` cannot see each other. Change one of them.
 - Devices in the server's own network need no route back: they see the traffic coming from the server.
 - Behind a site-to-site router: allow traffic between the VPN and the LAN in its firewall, without NAT.
@@ -306,7 +322,7 @@ flowchart LR
     end
 ```
 
-The agent keeps the whole configuration in one file, `data/config.json`, and derives everything else from it: strongSwan gets its connections and keys over its own API, the firewall rules are replaced in one step. That is why a change in the panel applies at once and nobody is disconnected by it. Devices learn from the server what goes through the VPN whenever they connect. Windows pays no attention to that part of IKEv2, but asks with a DHCP message instead, and the agent answers it.
+The agent keeps the whole configuration in one file, `data/config.json`, and derives everything else from it: strongSwan gets its connections and keys over its own API, the firewall rules are replaced in one step. That is why a change in the panel applies at once and disconnects nobody who can stay. Devices learn from the server what goes through the VPN whenever they connect. Windows pays no attention to that part of IKEv2, but asks with a DHCP message instead, and the agent answers it.
 
 ## Development
 

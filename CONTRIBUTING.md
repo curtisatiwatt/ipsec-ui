@@ -14,7 +14,7 @@ python3 tools/demo.py            # http://localhost:5086, admin / demo-password
 The whole thing, from your working copy:
 
 ```bash
-docker compose up -d --build
+docker build -t ghcr.io/curtisatiwatt/ipsec-ui:1 . && docker compose up -d
 ```
 
 ## Tests
@@ -36,7 +36,7 @@ Containers can imitate Windows and phones, but not all of their habits. If you c
 1. `tools/translations.sh new fr` creates `ipsecui/web/translations/fr/LC_MESSAGES/messages.po`.
 2. Translate it, with a program such as [Poedit](https://poedit.net) or any text editor. `%(name)s` and the like stay as they are, HTML tags too, and a literal percent sign is written `%%`.
 3. Add the language to `LANGUAGES` in `ipsecui/web/i18n.py`.
-4. `tools/translations.sh check`, then look at the pages with `docker compose up -d --build`. Phones have the least room.
+4. `tools/translations.sh check`, then look at the pages with the demo panel. Phones have the least room.
 
 Write the way you would explain it to a colleague: short sentences, no jargon where an ordinary word exists.
 

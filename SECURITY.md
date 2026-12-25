@@ -8,7 +8,7 @@ Helpful: what an attacker needs (nothing at all, a VPN login, a panel login), wh
 
 ## Supported versions
 
-The newest release gets security fixes. The image `latest` is rebuilt every week, which brings in the fixes of Alpine Linux for strongSwan, OpenSSL and everything else:
+The newest release gets security fixes. The image is rebuilt every week, which brings in the fixes of Alpine Linux for strongSwan, OpenSSL and everything else:
 
 ```bash
 docker compose pull && docker compose up -d
