@@ -1,0 +1,47 @@
+# The files from the panel on real systems. Slow, and at the mercy of many downloads, so it only runs when
+# asked to: with the button on the Actions page, or by pushing to a branch named real-clients
+name: Real clients
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [real-clients]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]        # the siblings of Windows 11 and 10
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./tests/clients/windows.ps1
+        shell: pwsh
+
+  android:
+    name: android-15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: tests/clients/server.sh 10.0.2.2
+      - run: curl -fsSL -o strongSwan.apk https://download.strongswan.org/Android/strongSwan-2.7.0.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tests/clients/android.py strongSwan.apk

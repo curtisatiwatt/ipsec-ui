@@ -29,6 +29,8 @@ docker run --rm -v "$PWD:/src:ro" -w /src ghcr.io/astral-sh/ruff check --no-cach
 
 The end-to-end test publishes no ports, so it does not get in the way of a VPN server on the same machine. It needs the kernel modules `l2tp_ppp` and `xfrm_user`. `KEEP=1` leaves everything running afterwards, to look around in. GitHub runs all of this for every pull request.
 
+Containers can imitate Windows and phones, but not all of their habits. If you change what ends up on a device, also run the workflow [Real clients](.github/workflows/clients.yml), with its button on the Actions page of your fork or by pushing to a branch named `real-clients`. It opens the file from the panel on Windows and in the Android app, connects, and checks what goes through the VPN.
+
 ## Add a language
 
 1. `tools/translations.sh new fr` creates `ipsecui/web/translations/fr/LC_MESSAGES/messages.po`.
@@ -50,7 +52,7 @@ When you change an English text in the code, run `tools/translations.sh update` 
 | `ipsecui/web/clientfiles.py` | everything that ends up on a device |
 | `ipsecui/cli.py` | the `vpn` command |
 | `rootfs/` | the few configuration files of strongSwan and pppd |
-| `tests/`, `tests/e2e/` | unit tests, end-to-end test |
+| `tests/`, `tests/e2e/`, `tests/clients/` | unit tests, end-to-end test, tests with a real Windows and Android |
 | `tools/` | demo panel, translations, screenshots |
 
 Some rules that keep it simple:
