@@ -6,16 +6,18 @@ devices never notice.
 The server never starts rekeying. Devices do that themselves, with settings they understand:
 Windows, Apple devices and many routers drop the connection when the server's idea of it differs.
 
-    ikev2          computers, phones, IKEv2 routers: log in with name + password (EAP-MSCHAPv2)
-    l2tp           the IPsec half of L2TP/IPsec: shared key, transport mode, xl2tpd behind it
-    site-<name>    routers that connect their whole LAN: one key per router
+    ikev2            computers, phones, IKEv2 routers: log in with name + password (EAP-MSCHAPv2)
+    ikev2-<name>     the same for a device that has its own idea of what goes through the VPN
+    windows[-<name>] both again, for those who introduce themselves with their IP address instead of
+                     a name. Windows does, and it needs to send a broadcast: see dhcp.py
+    l2tp             the IPsec half of L2TP/IPsec: shared key, transport mode, xl2tpd behind it
+    site-<name>      routers that connect their whole LAN: one key per router
 """
 import time
 
-from .leases import POOL
 from .vici import Vici, ViciError
 
-SITE = "site-"
+DEVICES, WINDOWS, SITE = "ikev2", "windows", "site-"
 
 # Strongest first. No SHA-1 and no 1024-bit groups: Windows gets proper settings from our script.
 _IKE = ["chacha20poly1305-aes256gcm16-aes128gcm16-prfsha384-prfsha256-curve25519-ecp256-ecp384-modp3072-modp2048",
@@ -69,21 +71,24 @@ class Swan:
                 time.sleep(0.1)
 
     # ------------------------------------------------------------------ configuration
-    def sync(self, *, host, certificate, key, ca, routes, devices, sites, l2tp):
-        """Make strongSwan match. `devices`: {name: password}, `sites`: {name: {"key", "lan",
-        "server_id", "reach"}}, `l2tp`: {"id", "psk"} or None."""
+    def sync(self, *, host, certificate, key, ca, mode, routes, devices, sites, l2tp):
+        """Make strongSwan match. `mode`: what goes through the VPN unless a device says otherwise,
+        `routes`: {mode: subnets}, `devices`: {name: {"password", "mode"}}, `sites`: {name: {"key",
+        "lan", "server_id", "reach"}}, `l2tp`: {"id", "psk"} or None."""
         conns = {}
         secrets = {}
         if host:
-            conns["ikev2"] = self._device_conn(host, certificate, routes)
-            for name, password in devices.items():
-                secrets["device-" + name] = {"type": "EAP", "data": password, "owners": [name]}
+            for name, device in devices.items():
+                secrets["device-" + name] = {"type": "EAP", "data": device["password"], "owners": [name]}
+                if device["mode"] != mode:
+                    conns.update(self._device_conns(host, certificate, device["mode"], routes[device["mode"]], name))
             for name, site in sites.items():
                 conns[SITE + name] = self._site_conn(name, site)
                 secrets[SITE + name] = {"type": "IKE", "data": site["key"], "owners": [name]}
             if l2tp:
                 conns["l2tp"] = self._l2tp_conn(l2tp["id"])
                 secrets["l2tp"] = {"type": "IKE", "data": l2tp["psk"], "owners": [l2tp["id"]]}
+            conns.update(self._device_conns(host, certificate, mode, routes[mode]))
 
         with Vici() as vici:
             if host:
@@ -99,19 +104,25 @@ class Swan:
                 if ident not in present or self._sent.get(ident) != secret:
                     vici.do("load-shared", {"id": ident, **secret})
             present = set(vici.request("get-conns").get("conns", []))
-            for name in present - set(conns):
+            # strongSwan tries them in the order they were loaded, and goes on to the next one when it
+            # learns that the login name does not fit. Those for everybody have to be the last.
+            newcomers = {n for n in conns if n.startswith((DEVICES + "-", WINDOWS + "-"))} - present
+            for name in present - set(conns) | (present & {DEVICES, WINDOWS} if newcomers else set()):
                 vici.do("unload-conn", {"name": name})
+                present.discard(name)
             for name, conn in conns.items():
                 if name not in present or self._sent.get(("conn", name)) != conn:
                     vici.do("load-conn", {name: conn})
         self._sent = {**secrets, **{("conn", name): conn for name, conn in conns.items()}}
 
     @staticmethod
-    def _device_conn(host, certificate, routes):
-        return {
+    def _device_conns(host, certificate, mode, routes, name=""):
+        """-> {name: connection} for one device, or for everybody"""
+        child = {"local_ts": routes, "esp_proposals": _ESP, "dpd_action": "clear", **_CLIENT_REKEYS}
+        conn = {
             "version": "2",
             "proposals": _IKE,
-            "pools": [POOL],
+            "pools": [mode],                # see leases.py
             "send_cert": "always",
             "unique": "replace",            # one session per device; see leases.py
             "fragmentation": "yes",
@@ -119,14 +130,14 @@ class Swan:
             "dpd_delay": "30s",
             **_CLIENT_REKEYS,
             "local": {"auth": "pubkey", "certs": [certificate], "id": host},
-            "remote": {"auth": "eap-mschapv2", "eap_id": "%any"},
-            "children": {"ikev2": {
-                "local_ts": routes,
-                "esp_proposals": _ESP,
-                "dpd_action": "clear",
-                **_CLIENT_REKEYS,
-            }},
+            "remote": {"auth": "eap-mschapv2", "eap_id": name or "%any"},
+            "children": {"ikev2": child},
         }
+        windows = {**conn, "remote": {**conn["remote"], "id": "0.0.0.0/0"}}
+        if mode == "split":
+            windows["children"] = {"ikev2": {**child, "local_ts": routes + ["255.255.255.255/32"]}}
+        suffix = "-" + name if name else ""
+        return {WINDOWS + suffix: windows, DEVICES + suffix: conn}
 
     @staticmethod
     def _site_conn(name, site):

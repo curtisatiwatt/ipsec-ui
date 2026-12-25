@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 docker run --rm -v "$PWD:/src:ro" --entrypoint sh "${1:-ghcr.io/curtisatiwatt/ipsec-ui:latest}" -ec '
-    apk add -q py3-pytest gettext
+    apk add -q py3-pytest py3-pytest-xdist gettext
     cp -r /src /tmp/src && cd /tmp/src
     for po in ipsecui/web/translations/*/LC_MESSAGES/messages.po; do msgfmt -o "${po%.po}.mo" "$po"; done
-    python3 -m pytest -q tests'
+    python3 -m pytest -q -n auto tests'

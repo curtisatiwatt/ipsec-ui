@@ -26,7 +26,8 @@ iPhones, Macs and Windows PCs connect with the VPN client they already have. Rou
 - **Whole networks, not just devices.** Site-to-site tunnels for offices, vans and machines, with step-by-step values for OpenWrt and InHand routers.
 - **Old routers too.** L2TP/IPsec for everything that cannot do IKEv2, with a field-by-field guide for Teltonika.
 - **Every device keeps its address**, so you can always find the camera at `10.86.1.23`.
-- **Split or full tunnel**, extra networks behind the server, your own DNS servers, devices kept apart: all of it a switch in the panel.
+- **You decide what goes through the VPN.** Everything, as with most VPNs, or only the traffic for your own networks. [One click](#full-or-split-tunnel) for all devices, or different for a single one.
+- **Extra networks behind the server**, your own DNS servers, devices kept apart: all of it a switch in the panel.
 - **Lock a lost phone out with one click.** Its connection is closed at once, everyone else stays connected.
 - **A panel for people**: English and Chinese, light and dark, made for phones as well, with a second role for colleagues who only manage devices.
 - **Small and contained.** A 30 MB download, about 60 MB of memory, no privileged mode, no host network, nothing changed on your server.
@@ -98,11 +99,13 @@ Every device has its own page in the panel, with the files and the steps for its
 | Device | Client | Setup |
 |---|---|---|
 | iPhone, iPad, Mac | built in | profile (`.mobileconfig`), by QR code or download |
-| Windows 10, 11 | built in | PowerShell script, then name and password |
-| Android | [strongSwan app](https://play.google.com/store/apps/details?id=org.strongswan.android), or built in since Android 11 | profile (`.sswan`), by QR code or download |
+| Windows 10, 11 | built in | script (`.cmd`): double-click, done |
+| Android | free [strongSwan app](https://play.google.com/store/apps/details?id=org.strongswan.android) | profile (`.sswan`), by QR code or download |
 | Linux | strongSwan or NetworkManager | shell script |
 | Router with a network behind it | IKEv2 site-to-site | values to copy, script for OpenWrt |
 | Router without IKEv2 | L2TP/IPsec | values to copy |
+
+Tried with macOS 15, Windows Server 2025 and 2022 (the siblings of Windows 11 and 10), Android 15, Debian 13, Ubuntu 24.04, Fedora 45, and OpenWrt 24.10 and 25.12.
 
 <table>
 <tr>
@@ -119,6 +122,24 @@ Every device has its own page in the panel, with the files and the steps for its
 <img src="docs/images/phone.png" alt="Overview, device list and setup page on a phone" width="820">
 </div>
 
+## Full or split tunnel
+
+| | What goes through the VPN | Good for |
+|---|---|---|
+| **Everything** (full tunnel, the default) | all internet traffic, and your networks | public Wi-Fi, the address of your server towards websites |
+| **Only the VPN itself** (split tunnel) | your networks and the other devices | reaching the office or the cameras, while everything else stays as fast as before |
+
+<div align="center">
+<img src="docs/images/switch.png" alt="The switch on the overview page and the choice on the page of a device" width="640">
+</div>
+
+- **For all devices**: one click on the overview page.
+- **For one device**: on its page. The phone sends everything, the office PC only what is meant for the office.
+- **Before the first start**: `VPN_MODE=split` in `.env`.
+- **On the command line**: `docker exec ipsec-ui vpn mode split`, or `vpn mode split office-pc`.
+
+Devices follow the next time they connect.
+
 ## Settings
 
 Most of it is in the panel. A few things have to be known before the container starts. They go into a file named `.env` next to `compose.yaml`; run `docker compose up -d` after a change.
@@ -127,6 +148,7 @@ Most of it is in the panel. A few things have to be known before the container s
 |---|---|---|
 | `VPN_HOST` | asked in the panel | the domain name or IPv4 address devices connect to |
 | `ADMIN_PASSWORD` | random, see the log | first password of `admin`, at least 10 characters, in single quotes; no effect later on |
+| `VPN_MODE` | `full` | what devices send through the VPN: `full` or `split`; no effect after the first start, see [above](#full-or-split-tunnel) |
 | `PANEL_PORT` | `9500` | port of the panel; `127.0.0.1:9500` hides it from the internet |
 | `VPN_PREFIX` | `10.86` | the first two numbers of all VPN addresses |
 | `BEHIND_PROXY` | | `1` if a reverse proxy does HTTPS for the panel |
@@ -214,11 +236,12 @@ Found a hole? Please [report it privately](SECURITY.md).
 
 ## Limits
 
-- IPv4 only, inside the tunnel and out. With a full tunnel, whatever a device reaches over IPv6 goes past the VPN; the Android app blocks it instead.
+- IPv4 only, inside the tunnel and out. With a full tunnel, whatever a device reaches over IPv6 goes past the VPN. The Android app blocks it instead, if the full tunnel was chosen before you made its profile.
 - 190 devices per server, plus any number of site-to-site routers. One login is one device: a second connection with the same login replaces the first.
 - Only one L2TP device behind the same public address. That is how L2TP/IPsec works; IKEv2 has no such limit.
 - L2TP needs kernel modules that small cloud kernels leave out. The panel tells you if that is the case. IKEv2 and site-to-site work anyway.
-- Most changes reach a device with its next connection. Two do not: after a switch between split and full tunnel, iPhones, iPads, Macs and Windows PCs need their profile or script again, and Windows also needs it for every new network.
+- A change in the panel reaches a device the next time it connects. Only a new server address, VPN name or password means installing the profile or running the file again.
+- Windows takes about 30 networks from the server. If you have more, the log names those that did not fit.
 - Linux servers only. Docker Desktop on a Mac or on Windows is fine for a look at the panel, not for a VPN server.
 
 ## Troubleshooting
@@ -244,7 +267,8 @@ Found a hole? Please [report it privately](SECURITY.md).
 - **“no EAP key found” or “EAP method failed”**: wrong name or password, or the device is disabled.
 - **“no proposal chosen”**: the router offers only outdated encryption. Choose AES-256, SHA-256 and DH group 14 in it.
 - **iPhone or Mac: “authentication failed”** after the server's address was changed: install the new profile.
-- **Windows: error 13801, 13868 or 809**: the certificate is missing, the encryption settings do not match, or the ports are blocked. The script from the panel takes care of the first two.
+- **Windows: error 13801, 13868 or 809**: the certificate is missing, the encryption settings do not match, or the ports are blocked. The file from the panel takes care of the first two.
+- **Windows refuses to run the file**: right-click it, choose Properties and tick Unblock.
 </details>
 
 <details>
@@ -282,7 +306,7 @@ flowchart LR
     end
 ```
 
-The agent keeps the whole configuration in one file, `data/config.json`, and derives everything else from it: strongSwan gets its connections and keys over its own API, the firewall rules are replaced in one step. That is why a change in the panel applies at once and nobody is disconnected by it.
+The agent keeps the whole configuration in one file, `data/config.json`, and derives everything else from it: strongSwan gets its connections and keys over its own API, the firewall rules are replaced in one step. That is why a change in the panel applies at once and nobody is disconnected by it. Devices learn from the server what goes through the VPN whenever they connect. Windows pays no attention to that part of IKEv2, but asks with a DHCP message instead, and the agent answers it.
 
 ## Development
 
@@ -291,6 +315,8 @@ Contributions are welcome, new languages in particular: see [CONTRIBUTING.md](CO
 ```bash
 python3 tests/e2e/run.py
 ```
+
+[Another one](.github/workflows/clients.yml) opens the files from the panel on a real Windows and a real Android.
 
 ## Licence
 

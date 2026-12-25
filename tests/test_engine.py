@@ -49,8 +49,8 @@ def test_what_strongswan_gets(server):
     server.device_add("depot", kind="site", lan="192.168.50.0/24")
     server.device_add("shop", kind="site", lan="192.168.60.0/24 192.168.61.0/24")
     loaded = server.swan.loaded
-    assert loaded["devices"] == {"laptop": "secret-password"}
-    assert loaded["routes"] == ["10.86.0.0/16", "192.168.50.0/24", "192.168.60.0/24", "192.168.61.0/24"]
+    assert loaded["devices"] == {"laptop": {"password": "secret-password", "mode": "full"}}
+    assert loaded["routes"] == {"full": ["0.0.0.0/0"], "split": ["10.86.0.0/16", "192.168.50.0/24", "192.168.60.0/24", "192.168.61.0/24"]}
     assert loaded["sites"]["depot"]["reach"] == ["10.86.0.0/16", "192.168.60.0/24", "192.168.61.0/24"]
     assert len({loaded["sites"]["depot"]["key"], loaded["sites"]["shop"]["key"], loaded["l2tp"]["psk"]}) == 3
 
@@ -137,13 +137,40 @@ def test_traffic_counts_differences(server):
 
 
 # ------------------------------------------------------------------ settings
-def test_full_tunnel(server):
-    result = server.settings_update(mode="full")
-    assert server.swan.loaded["routes"] == ["0.0.0.0/0"]
+def test_full_and_split_tunnel(server):
+    assert server.info()["mode"] == "full" and server.info()["routes"] == ["0.0.0.0/0"]       # like most VPN servers
     assert server.info()["push_dns"] == ["1.1.1.1", "9.9.9.9"]
-    assert result == {"changed": "mode"}
-    server.settings_update(mode="split", dns="192.168.1.1")
+    assert server.settings_update(mode="split") == {"changed": "mode"}
+    assert server.swan.loaded["mode"] == "split" and server.info()["routes"] == ["10.86.0.0/16"]
+    assert server.info()["push_dns"] == []
+    server.settings_update(dns="192.168.1.1")
     assert server.info()["push_dns"] == ["192.168.1.1"]
+    refused("bad_mode", server.settings_update, mode="")
+
+
+def test_a_device_with_its_own_choice(server):
+    seen = {}
+    server.firewall.apply = lambda plan, **settings: seen.update(settings)
+    server.device_add("phone")
+    server.device_add("office-pc", mode="split")
+    assert server.device_get("office-pc")["info"]["routes"] == ["10.86.0.0/16"] and server.device_get("office-pc")["info"]["push_dns"] == []
+    assert server.device_get("phone")["info"]["mode"] == "full"
+    assert server.swan.loaded["devices"]["office-pc"]["mode"] == "split"
+    assert seen["mode"] == "full" and seen["own"] == {"10.86.1.11": "split", "10.86.2.11": "split"}
+    server.settings_update(mode="split")                                    # now the PC is like everybody else
+    assert seen["own"] == {}
+    assert server.device_update("phone", mode="full") == {"kicked": 0, "moved": False, "switched": True}
+    assert seen["own"] == {"10.86.1.10": "full", "10.86.2.10": "full"} and server.device_list()[1]["own_mode"] == "full"
+    assert not server.device_update("office-pc", mode="")["switched"]       # it stays where it is
+    refused("bad_mode", server.device_update, "phone", mode="half")
+
+
+def test_first_mode_from_the_environment(tmp_path):
+    from fakes import make_engine
+    assert make_engine(tmp_path, {"VPN_MODE": "split"}).info()["mode"] == "split"
+    assert make_engine(tmp_path, {"VPN_MODE": "full"}).info()["mode"] == "split"        # only at the very first start
+    with pytest.raises(SystemExit, match="full or split"):
+        make_engine(tmp_path, {"VPN_MODE": "both"})
 
 
 def test_what_devices_notice(server):
@@ -233,23 +260,36 @@ def test_leases_survive_a_second_login(tmp_path):
     """strongSwan marks an address as taken; the next login must get it all the same."""
     leases = Leases(str(tmp_path / "leases"), Plan())
     leases.create()
-    leases.sync({"laptop": 10, "bob@home": 11}, ["1.1.1.1"])
+    leases.sync({"laptop": (10, "full"), "bob@home": (11, "split")}, {"full": ["1.1.1.1"], "split": []})
     db = sqlite3.connect(leases.path)
     taken = "UPDATE addresses SET acquired = 5, released = 0 WHERE released != 0 AND identity = (SELECT id FROM identities WHERE data = ?)"
     for _ in range(2):
         assert db.execute(taken, (b"laptop",)).rowcount == 1
     assert db.execute("SELECT type FROM identities WHERE data = ?", (b"bob@home",)).fetchone() == (3,)
-    assert db.execute("SELECT value FROM attributes").fetchall() == [(bytes([1, 1, 1, 1]),)]
     db.commit()
-    leases.sync({"bob@home": 11}, [])
-    assert db.execute("SELECT address FROM addresses").fetchall() == [(bytes([10, 86, 1, 11]),)]
+    leases.sync({"bob@home": (11, "split")}, {})
+    query = "SELECT p.name, a.address FROM addresses a JOIN pools p ON p.id = a.pool"
+    assert db.execute(query).fetchall() == [("split", bytes([10, 86, 1, 11]))]
+
+
+def test_name_servers(tmp_path):
+    leases = Leases(str(tmp_path / "leases"), Plan())
+    leases.create()
+
+    def handed_out(**dns):
+        leases.sync({}, dns)
+        with sqlite3.connect(leases.path) as db:
+            return db.execute("SELECT p.name, a.type, a.value FROM attributes a JOIN attribute_pools p ON p.id = a.pool ORDER BY a.id").fetchall()
+    assert handed_out(full=["1.1.1.1"], split=[]) == [("full", 3, b"\x01\x01\x01\x01")]
+    # the empty domain is for Apple devices: without it, they only use the servers with a full tunnel
+    assert handed_out(full=[], split=["1.1.1.1"]) == [("split", 3, b"\x01\x01\x01\x01"), ("split", 25, b"")]
 
 
 def test_leases_ignore_case(tmp_path):
     """strongSwan lets "LapTop" in as "laptop" and then asks for the address of "LapTop"."""
     leases = Leases(str(tmp_path / "leases"), Plan())
     leases.create()
-    leases.sync({"laptop": 10, "laptop2": 11, "bob@home": 12}, [])
+    leases.sync({"laptop": (10, "full"), "laptop2": (11, "full"), "bob@home": (12, "split")}, {})
     db = sqlite3.connect(leases.path)
 
     def address(kind, name):
@@ -260,7 +300,7 @@ def test_leases_ignore_case(tmp_path):
     assert address(2, b"LapTop") == [(10, 86, 1, 10)]
     assert address(3, b"Bob@HOME") == [(10, 86, 1, 12)]
     assert address(2, b"stranger") == []
-    leases.sync({"laptop": 13}, [])                                             # also after a change
+    leases.sync({"laptop": (13, "split")}, {})                                  # also after a change
     assert address(2, b"LapTop") == [(10, 86, 1, 13)]
 
 

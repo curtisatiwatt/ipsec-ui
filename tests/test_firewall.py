@@ -10,7 +10,7 @@ from fakes import QuietLog
 
 
 def filter_rules(**settings):
-    return rules(Plan(), **dict({"mode": "split", "networks": [], "sites": [], "isolate": False}, **settings))["filter"]
+    return rules(Plan(), **dict({"mode": "split", "own": {}, "networks": [], "sites": [], "isolate": False}, **settings))["filter"]
 
 
 def position(lines, *words):
@@ -29,6 +29,14 @@ def test_full_tunnel_is_for_devices_only():
     assert not any("-s 192.168.50.0/24 -j ACCEPT" in l and "VPN-CLIENT" in l for l in lines)
 
 
+def test_devices_with_their_own_choice():
+    lines = filter_rules(mode="split", own={"10.86.1.12": "full"})
+    assert "-A VPN-CLIENT -s 10.86.1.12/32 -j ACCEPT" in lines
+    lines = filter_rules(mode="full", own={"10.86.1.12": "split"}, networks=["192.168.1.0/24"])
+    refused = position(lines, "-s 10.86.1.12/32", "REJECT")
+    assert position(lines, "-d 192.168.1.0/24", "ACCEPT") < refused < position(lines, "-s 10.86.1.0/24 -j ACCEPT")
+
+
 def test_offline_devices_and_sites_are_never_reached_unencrypted():
     """The refusal comes before anything is accepted, open connections included."""
     lines = filter_rules(mode="full", sites=["192.168.50.0/24"], networks=["192.168.1.0/24"])
@@ -44,9 +52,10 @@ def test_isolation_comes_first():
     assert position(lines, "-s 10.86.1.0/24 -d 10.86.2.0/24", "REJECT") < position(lines, "VPN-CLIENT -d 10.86.1.0/24")
 
 
-def test_l2tp_only_inside_ipsec():
+def test_l2tp_and_dhcp_only_inside_ipsec():
     lines = filter_rules()
-    assert position(lines, "VPN-IN", "1701", "--pol ipsec", "ACCEPT") < position(lines, "VPN-IN", "1701", "DROP")
+    for port in ("--dport 1701", "--dport 67"):
+        assert position(lines, "VPN-IN", port, "--pol ipsec", "ACCEPT") < position(lines, "VPN-IN", port, "DROP")
     assert position(lines, "VPN-OUT", "1701", "--pol none", "DROP")
 
 
@@ -67,19 +76,19 @@ class FakeIptables(Firewall):
 @pytest.mark.parametrize("broken, flavour", [((), "nft"), (("nft",), "legacy"), (("TCPMSS",), "nft"), (("nft", "legacy+TCPMSS"), "legacy")])
 def test_what_the_kernel_lacks(broken, flavour):
     firewall = FakeIptables(*broken)
-    assert firewall.apply(Plan(), mode="split", networks=[], sites=[], isolate=False)
+    assert firewall.apply(Plan(), mode="split", own={}, networks=[], sites=[], isolate=False)
     assert firewall.flavour == flavour and not firewall.error
     assert any(t.startswith(flavour + " -t filter -I OUTPUT 1 -j VPN-OUT") for t in firewall.ran)
 
 
 def test_no_firewall_at_all():
     firewall = FakeIptables("nft", "legacy")
-    assert not firewall.apply(Plan(), mode="split", networks=[], sites=[], isolate=False)
+    assert not firewall.apply(Plan(), mode="split", own={}, networks=[], sites=[], isolate=False)
     assert firewall.error == "iptables-nft: no nft here; iptables-legacy: no legacy here"
 
 
 def test_script_declares_every_chain():
-    text = script(rules(Plan(), mode="split", networks=[], sites=[], isolate=False))
+    text = script(rules(Plan(), mode="split", own={}, networks=[], sites=[], isolate=False))
     for chain in ("VPN-IN", "VPN-OUT", "VPN-FORWARD", "VPN-CLIENT", "VPN-NAT", "VPN-MSS"):
         assert ":%s - [0:0]" % chain in text
     assert text.count("COMMIT") == 3

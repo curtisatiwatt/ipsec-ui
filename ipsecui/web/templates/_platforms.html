@@ -27,25 +27,16 @@
 <ul class="steps steps-vertical">
   {% call step(_('Install the app')) %}{{ _('“strongSwan VPN Client” from <a href="https://play.google.com/store/apps/details?id=org.strongswan.android" target="_blank" rel="noopener noreferrer">Google Play</a> or <a href="https://f-droid.org/packages/org.strongswan.android/" target="_blank" rel="noopener noreferrer">F-Droid</a>.') }}{% endcall %}
   {% call step(_('Open the profile with it')) %}{{ _('Download the profile on the phone and open it with the app, or use Import VPN profile in the app\'s menu. It holds the password, so do not pass it on.') }}{% endcall %}
-  {% call step(_('Connect')) %}{{ _('Tap the profile. For a permanent connection, turn on “Always-on VPN” in Android\'s VPN settings.') }}{% endcall %}
+  {% call step(_('Connect')) %}{{ _('Tap the profile, and allow what Android asks for the first time. For a permanent connection, turn on “Always-on VPN” in Android\'s VPN settings.') }}{% endcall %}
 </ul>
-<details class="mt-2">
-  <summary class="text-secondary small">{{ _('Without an app: Android 11 and later') }}</summary>
-  <ol class="small text-secondary mt-2 mb-0">
-    <li>{{ _('Settings → Security → Encryption & credentials → Install a certificate → CA certificate: choose <a href="%(url)s">ca.crt</a>.', url=files('ca.crt')) }}</li>
-    <li>{{ _('Settings → Network → VPN → Add, type <code>IKEv2/IPSec MSCHAPv2</code>.') }}</li>
-    <li>{{ _('Server address <code>%(host)s</code>, IPSec identifier <code>%(name)s</code>, user name <code>%(name)s</code> and the password. Leave both certificate fields as they are: the phone knows the certificate from step 1.', host=info.host, name=d.name) }}</li>
-  </ol>
-</details>
 {%- endmacro %}
 
 {% macro windows(files, file_name) -%}
 {{ bar('IKEv2', _('built in: Windows 10 and 11'), [(files('windows'), file_name, true)]) }}
 <ul class="steps steps-vertical">
-  {% call step(_('Download the script')) %}{{ _('The same for every device. It adds the connection and the certificate, with stronger encryption than Windows chooses by itself.') }}{% endcall %}
-  {% call step(_('Run it as administrator')) %}{{ _('Right-click the Start button → Terminal (Admin), change to the download folder and run:') }}
-    {{ code_line('Set-ExecutionPolicy -Scope Process Bypass -Force; .\\' ~ file_name) }}{% endcall %}
-  {% call step(_('Connect')) %}{{ _('Settings → Network &amp; internet → VPN → “%(title)s”. User name <code>%(name)s</code>, then the password.', title=connection(), name=d.name) }}{% endcall %}
+  {% call step(_('Download the script')) %}{{ _('It holds the certificate, the user name and the password. Do not pass it on.') }}{% endcall %}
+  {% call step(_('Double-click it')) %}{{ _('Windows warns about files from the internet: choose Run, or More info → Run anyway. Then say yes when it asks for permission.') }}{% endcall %}
+  {% call step(_('Connect')) %}{{ _('Click the network icon next to the clock, then VPN → “%(title)s” → Connect.', title=connection()) }}{% endcall %}
 </ul>
 {%- endmacro %}
 
@@ -60,7 +51,7 @@
 <details class="mt-2">
   <summary class="text-secondary small">{{ _('On the desktop: NetworkManager') }}</summary>
   <ol class="small text-secondary mt-2 mb-0">
-    <li><code>sudo apt install network-manager-strongswan</code></li>
+    <li><code>sudo apt install network-manager-strongswan libcharon-extra-plugins</code></li>
     <li>{{ _('Add a VPN of the type IPsec/IKEv2 (strongswan): address <code>%(host)s</code>, certificate <a href="%(url)s">ca.crt</a>.', host=info.host, url=files('ca.crt')) }}</li>
     <li>{{ _('Authentication EAP, user name <code>%(name)s</code> and the password. Tick “Request an inner IP address”.', name=d.name) }}</li>
   </ol>

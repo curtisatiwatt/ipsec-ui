@@ -60,7 +60,7 @@ def welcome():
     if current_account()["role"] != "admin":
         bad_request(_("An administrator has to finish the setup first."))
     if request.method == "POST":
-        call("settings.update", host=request.form.get("host", ""), mode=request.form.get("mode", "split"))
+        call("settings.update", host=request.form.get("host", ""), mode=request.form.get("mode", ""))
         flash(_("The VPN is running. Add your first device."), "ok")
         return redirect(url_for("devices.index", new=1))
     # the address the administrator is using right now is usually the right one
@@ -90,6 +90,8 @@ def save_settings(section):
     elif section == "traffic":
         values = {"mode": form.get("mode", ""), "networks": form.get("networks", ""), "dns": form.get("dns", ""),
                   "isolate": "isolate" in form}
+    elif section == "mode":                 # the switch on the overview page
+        values = {"mode": form.get("mode", "")}
     elif section == "l2tp":
         values = {"l2tp": "enabled" in form}
     else:
@@ -99,11 +101,10 @@ def save_settings(section):
     if result["changed"] == "address":
         flash(_("Devices still have the old address or name. Set them up again with a fresh download."), "warn")
     elif result["changed"] == "mode":
-        flash(_("Set up iPhones, iPads, Macs and Windows computers again with a fresh download. "
-                "Everything else adapts when it reconnects."), "warn")
+        flash(_("Devices learn about this when they reconnect."), "warn")
     elif result["changed"] == "routes":
         tell_about_networks()
-    return redirect(url_for("admin.settings"))
+    return redirect(url_for("admin.home" if section == "mode" else "admin.settings"))
 
 
 @bp.post("/settings/l2tp/key")

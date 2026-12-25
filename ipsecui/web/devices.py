@@ -43,8 +43,8 @@ def add():
          note=request.form.get("note", "").strip(), by=current_account()["login"])
     flash(_("%(name)s is ready. Choose what kind of device it is and follow the steps.", name=name) if kind == "client"
           else _("%(name)s is ready. Enter these values in the router.", name=name), "ok")
-    if kind == "site" and len(call("device.list")) > 1:
-        tell_about_networks()
+    if kind == "site":
+        tell_about_networks(but=name)
     return back_to_page(name)
 
 
@@ -57,7 +57,7 @@ def page(name):
     return render_template("device.html", active="devices", d=device, info=device["info"],
                            link_url=url, link_expires=link[1] if link else 0, link_qr=qr_code(url) if url else "",
                            link_host=visited_host() if is_private(visited_host()) else "",
-                           nets=subnets(device), windows_file=clientfiles.WINDOWS_FILE,
+                           nets=subnets(device), windows_file=clientfiles.windows_filename(device),
                            script_file=clientfiles.script_filename(device))
 
 
@@ -84,7 +84,15 @@ def lan(name):
     result = call("device.update", name=name, lan=request.form.get("lan", ""))
     flash(_("Subnet saved. Change it in the router as well.") + dropped(result["kicked"]), "ok")
     if result["moved"]:
-        tell_about_networks()
+        tell_about_networks(but=name)
+    return back_to_page(name)
+
+
+@bp.post("/devices/<name>/mode")
+@login_required
+def mode(name):
+    result = call("device.update", name=name, mode=request.form.get("mode", ""))
+    flash(_("Saved. %(name)s follows when it reconnects.", name=name) if result["switched"] else _("Saved."), "ok")
     return back_to_page(name)
 
 
@@ -142,8 +150,6 @@ def client_file(device, what):
     name = device["name"]
     if what == "ca.crt":
         return ca, "ca.crt", "application/x-x509-ca-cert"
-    if what == "windows":
-        return clientfiles.windows_script(info, ca), clientfiles.WINDOWS_FILE, "application/octet-stream"
     if device["kind"] == "site":
         if what == "script":
             return clientfiles.site_script(device, info), clientfiles.script_filename(device), "text/x-shellscript"
@@ -151,6 +157,8 @@ def client_file(device, what):
         return clientfiles.apple_profile(device, info, ca), name + ".mobileconfig", APPLE_TYPE
     elif what == "android":
         return clientfiles.android_profile(device, info, ca), name + ".sswan", ANDROID_TYPE
+    elif what == "windows":
+        return clientfiles.windows_script(device, info, ca), clientfiles.windows_filename(device), "application/octet-stream"
     elif what == "script":
         return clientfiles.client_script(device, info, ca), clientfiles.script_filename(device), "text/x-shellscript"
     abort(404)
@@ -208,7 +216,8 @@ def setup(token):
         ("ios", ("iPhone", "iPad", "iPod")), ("android", ("Android",)), ("windows", ("Windows",)),
         ("mac", ("Macintosh",)), ("linux", ("Linux",))) if any(m in agent for m in marks)), "")
     return render_template("setup_device.html", d=device, info=device["info"], token=token, system=system,
-                           windows_file=clientfiles.WINDOWS_FILE, script_file=clientfiles.script_filename(device))
+                           windows_file=clientfiles.windows_filename(device),
+                           script_file=clientfiles.script_filename(device))
 
 
 @bp.get("/setup/<token>/<what>")

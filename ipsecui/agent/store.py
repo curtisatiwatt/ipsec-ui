@@ -20,12 +20,12 @@ def token(length):
     return "".join(secrets.choice(_ALNUM) for _ in range(length))
 
 
-def fresh():
+def fresh(mode="full"):
     return {
         "version": SCHEMA,
         "host": "",                 # what devices dial; empty until the first-run setup is done
         "vpn_name": "IPsec VPN",    # how the connection is called on the devices
-        "mode": "split",            # split: only VPN traffic, full: all traffic
+        "mode": mode,               # full: all traffic, split: only VPN traffic. Devices may differ
         "networks": [],             # more subnets behind this server that devices may reach
         "dns": [],                  # DNS servers pushed to devices
         "isolate": False,           # keep devices from reaching each other
@@ -52,14 +52,15 @@ def write_private(path, data, gid=None):
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, mode="full"):
+        """`mode`: what a new configuration starts with."""
         self.path = path
         self.lock = threading.RLock()
         try:
             with open(path) as fh:
                 self.data = json.load(fh)
         except FileNotFoundError:
-            self.data = fresh()
+            self.data = fresh(mode)
             self._save()
         except ValueError as exc:
             raise SystemExit("%s is damaged (%s). Restore it from a backup." % (path, exc)) from None

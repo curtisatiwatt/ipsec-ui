@@ -13,16 +13,18 @@ _TO_IPSEC = "-m policy --dir out --pol ipsec"
 _NOT_IPSEC = "-m policy --dir out --pol none"
 
 
-def rules(plan, *, mode, networks, sites, isolate):
-    """-> {table: [lines]}. `networks`: extra subnets behind the server, `sites`: LANs of
-    site-to-site routers."""
+def rules(plan, *, mode, own, networks, sites, isolate):
+    """-> {table: [lines]}. `own`: {address: mode} of devices that differ from `mode`, `networks`:
+    extra subnets behind the server, `sites`: LANs of site-to-site routers."""
     ikev2, l2tp = str(plan.ikev2), str(plan.l2tp)
     # (source, how it arrives)
     sources = [(ikev2, _FROM_IPSEC), (l2tp, "-i ppp+")] + [(lan, _FROM_IPSEC) for lan in sites]
 
-    # L2TP is only spoken inside IPsec
-    incoming = ["-A VPN-IN -p udp --dport 1701 %s -j ACCEPT" % _FROM_IPSEC,
-                "-A VPN-IN -p udp --dport 1701 -j DROP"]
+    # L2TP is only spoken inside IPsec, and only devices may ask for their routes (see dhcp.py)
+    incoming = []
+    for port in (1701, 67):
+        incoming += ["-A VPN-IN -p udp --dport %d %s -j ACCEPT" % (port, _FROM_IPSEC),
+                     "-A VPN-IN -p udp --dport %d -j DROP" % port]
     outgoing = ["-A VPN-OUT -o lo -j RETURN",
                 "-A VPN-OUT -p udp --sport 1701 %s -j DROP" % _NOT_IPSEC]
 
@@ -50,10 +52,13 @@ def rules(plan, *, mode, networks, sites, isolate):
     # behind site-to-site routers)
     for target in networks:
         forward.append("-A VPN-CLIENT -d %s -j ACCEPT" % target)
+    prohibited = "-j REJECT --reject-with icmp-net-prohibited"
+    for address, choice in own.items():
+        forward.append("-A VPN-CLIENT -s %s/32 %s" % (address, "-j ACCEPT" if choice == "full" else prohibited))
     if mode == "full":
         for source in (ikev2, l2tp):
             forward.append("-A VPN-CLIENT -s %s -j ACCEPT" % source)
-    forward.append("-A VPN-CLIENT -j REJECT --reject-with icmp-net-prohibited")
+    forward.append("-A VPN-CLIENT " + prohibited)
 
     # Whatever leaves towards Docker's network carries this container's address
     nat = ["-A VPN-NAT -s %s ! -o ppp+ %s -j MASQUERADE" % (source, _NOT_IPSEC) for source, _ in sources]

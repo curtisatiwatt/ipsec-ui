@@ -1,5 +1,6 @@
 """Configuration files for the devices. Everything here is plain data in, bytes out."""
 import base64
+import hashlib
 import json
 import plistlib
 import uuid
@@ -22,7 +23,8 @@ def title(info):
 
 
 def apple_profile(device, info, ca_pem):
-    """.mobileconfig for iPhone, iPad and Mac: CA certificate and IKEv2 connection in one."""
+    """.mobileconfig for iPhone, iPad and Mac: CA certificate and IKEv2 connection in one. It says
+    nothing about what goes through the VPN: Apple devices do what the server offers."""
     host, name = info["host"], device["name"]
     # P-256 and AES-256-GCM: on the server's list, and quick on phones
     algorithms = {"EncryptionAlgorithm": "AES-256-GCM", "IntegrityAlgorithm": "SHA2-256",
@@ -45,8 +47,6 @@ def apple_profile(device, info, ca_pem):
             "IKESecurityAssociationParameters": algorithms, "ChildSecurityAssociationParameters": algorithms,
         },
     }
-    if info["mode"] == "full":
-        vpn["IPv4"] = {"OverridePrimary": 1}
     profile_id = _uuid(info["ca_name"], name, "profile").upper()
     return plistlib.dumps({
         "PayloadType": "Configuration", "PayloadVersion": 1,
@@ -78,69 +78,115 @@ def android_profile(device, info, ca_pem):
     return json.dumps(profile, indent=2, ensure_ascii=False).encode()
 
 
-_POWERSHELL = r"""# Sets up the IKEv2 VPN "__NAME__" on Windows 10 and 11.
-#
-# Run it as administrator (right-click Start > Terminal (Admin)), in the folder it was saved to:
-#
-#   Set-ExecutionPolicy -Scope Process Bypass -Force; .\__FILE__
-#
-# The script is the same for every device. Windows asks for the user name and password when it
-# connects for the first time. Run it again after the VPN's networks or traffic mode have changed.
+_WINDOWS = r"""<# :: Sets up the VPN on Windows 10 and 11: double-click this file.
+@echo off
+rem  It holds the password: do not pass it on.
+rem  These lines are for cmd.exe, which hands the rest to PowerShell. A PowerShell file would be
+rem  refused on most computers, because Windows does not run those unless told to.
+set "SETUP=%~f0"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([IO.File]::ReadAllText($env:SETUP))"
+exit /b
+#>
 $ErrorActionPreference = 'Stop'
-$name   = '__NAME__'
-$server = '__SERVER__'
-$routes = @(__ROUTES__)      # what goes through the VPN; empty = everything
+$name     = '__NAME__'
+$server   = '__SERVER__'
+$user     = '__DEVICE__'
+$password = '__PASSWORD__'
 
-# 1) Trust the VPN's own certificate authority
-$cer = Join-Path $env:TEMP 'ipsec-ui-ca.cer'
-[IO.File]::WriteAllBytes($cer, [Convert]::FromBase64String('__CA__'))
-Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-Remove-Item $cer
-
-# 2) Create the connection, replacing an older one of the same name
-$old = Get-VpnConnection -AllUserConnection -Name $name -ErrorAction SilentlyContinue
-if ($old) {
-    if ($old.ConnectionStatus -ne 'Disconnected') { rasdial.exe $name /disconnect | Out-Null }
-    Remove-VpnConnection -AllUserConnection -Name $name -Force
-}
-Add-VpnConnection -AllUserConnection -Name $name -ServerAddress $server -TunnelType IKEv2 `
-    -AuthenticationMethod EAP -EncryptionLevel Required -RememberCredential `
-    -SplitTunneling:($routes.Count -gt 0) -Force
-foreach ($route in $routes) {
-    Add-VpnConnectionRoute -AllUserConnection -ConnectionName $name -DestinationPrefix $route
+function Stop-Here($text, $colour) {
+    Write-Host "`n$text`n" -ForegroundColor $colour
+    if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected) { Read-Host 'Press Enter to close' | Out-Null }
 }
 
-# 3) Strong encryption instead of Windows' defaults (3DES, SHA-1, 1024-bit keys)
-Set-VpnConnectionIPsecConfiguration -AllUserConnection -ConnectionName $name `
-    -AuthenticationTransformConstants GCMAES256 -CipherTransformConstants GCMAES256 `
-    -EncryptionMethod AES256 -IntegrityCheckMethod SHA256 -DHGroup Group14 -PfsGroup None -Force
+function Test-Trusted {     # not with Test-Path: the drive Cert: is behind at times
+    $roots = New-Object Security.Cryptography.X509Certificates.X509Store 'Root', 'LocalMachine'
+    $roots.Open('ReadOnly')
+    $roots.Certificates.Find('FindByThumbprint', '__CA_PRINT__', $false).Count -gt 0
+}
 
-# 4) Left alone, Windows would also send all of 10.0.0.0/8 through the VPN
-$pbk = Join-Path $env:ProgramData 'Microsoft\Network\Connections\Pbk\rasphone.pbk'
-if ($routes.Count -gt 0 -and (Test-Path $pbk)) {
-    $latin1  = [Text.Encoding]::GetEncoding(28591)      # keeps every byte as it is
-    $section = ''
-    $lines = foreach ($line in [IO.File]::ReadAllLines($pbk, $latin1)) {
-        if ($line -match '^\[(.+)\]$') { $section = $Matches[1] }
-        if ($section -eq $name -and $line -like 'DisableClassBasedDefaultRoute=*') {
-            'DisableClassBasedDefaultRoute=1'
-        } else { $line }
+try {
+    # 1) Trust the VPN's own certificate authority. Only this step is for the administrator.
+    if (-not (Test-Trusted)) {
+        $file = Join-Path $env:TEMP 'ipsec-ui-ca.cer'
+        [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String('__CA__'))
+        $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+        $ask = @{}
+        if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $ask.Verb = 'RunAs' }
+        Write-Host 'Windows asks for permission to add the certificate of the VPN server ...'
+        Start-Process certutil.exe @ask -Wait -WindowStyle Hidden -ArgumentList '-f', '-addstore', 'Root', "`"$file`""
+        Remove-Item $file
+        if (-not (Test-Trusted)) { throw 'The certificate was not added. Run this file again and say yes.' }
     }
-    [IO.File]::WriteAllLines($pbk, [string[]]$lines, $latin1)
-}
 
-Write-Host "Done. Connect: Settings > Network & internet > VPN > $name" -ForegroundColor Green
+    # 2) Create the connection, replacing an older one of the same name
+    $old = Get-VpnConnection -Name $name -ErrorAction SilentlyContinue
+    if ($old) {
+        if ($old.ConnectionStatus -ne 'Disconnected') { rasdial.exe $name /disconnect | Out-Null }
+        Remove-VpnConnection -Name $name -Force
+    }
+    Add-VpnConnection -Name $name -ServerAddress $server -TunnelType IKEv2 -AuthenticationMethod EAP `
+        -EncryptionLevel Required -RememberCredential -SplitTunneling -Force
+    Add-VpnConnectionRoute -ConnectionName $name -DestinationPrefix '__NETWORK__'
+
+    # 3) Strong encryption instead of Windows' defaults (3DES, SHA-1, 1024-bit keys)
+    Set-VpnConnectionIPsecConfiguration -ConnectionName $name `
+        -AuthenticationTransformConstants GCMAES256 -CipherTransformConstants GCMAES256 `
+        -EncryptionMethod AES256 -IntegrityCheckMethod SHA256 -DHGroup Group14 -PfsGroup None -Force
+
+    # 4) What else goes through the VPN is up to the server. It tells Windows with every connection.
+    #    Left alone, Windows would add all of 10.0.0.0/8, and prefer the name servers outside the VPN.
+    $wanted    = @{ DisableClassBasedDefaultRoute = 1; IpInterfaceMetric = 1 }
+    $phonebook = Join-Path $env:AppData 'Microsoft\Network\Connections\Pbk\rasphone.pbk'
+    $latin1    = [Text.Encoding]::GetEncoding(28591)        # keeps every byte as it is
+    $section   = ''
+    $lines = foreach ($line in [IO.File]::ReadAllLines($phonebook, $latin1)) {
+        if ($line -match '^\[(.+)\]$') { $section = $Matches[1] }
+        $key = $line.Split('=')[0]
+        if ($section -eq $name -and $wanted.ContainsKey($key)) { "$key=$($wanted[$key])" } else { $line }
+    }
+    [IO.File]::WriteAllLines($phonebook, [string[]]$lines, $latin1)
+
+    # 5) Save the user name and the password, as the check box in the dialog does
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class VpnLogin {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct RasCredentials {
+        public int Size; public uint Mask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 257)] public string User;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 257)] public string Password;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 16)] public string Domain;
+    }
+    [DllImport("rasapi32.dll", CharSet = CharSet.Unicode)]
+    static extern uint RasSetCredentialsW(string phonebook, string entry, ref RasCredentials credentials, bool clear);
+    public static uint Save(string entry, string user, string password) {
+        var c = new RasCredentials { Mask = 3, User = user, Password = password, Domain = "" };
+        c.Size = Marshal.SizeOf(typeof(RasCredentials));
+        return RasSetCredentialsW(null, entry, ref c, false);
+    }
+}
+'@
+    $saved = [VpnLogin]::Save($name, $user, $password) -eq 0
+    $hint = if ($saved) { '' } else { "`nUser name: $user   Password: $password" }
+    Stop-Here "Done. Click the network icon next to the clock, then VPN > $name > Connect.$hint" Green
+} catch {
+    Stop-Here "That did not work: $($_.Exception.Message)" Red
+    exit 1
+}
 """
 
-WINDOWS_FILE = "windows-vpn-setup.ps1"
+
+def windows_filename(device):
+    return "vpn-%s.cmd" % device["name"].replace("@", "-at-")
 
 
-def windows_script(info, ca_pem):
-    routes = [] if info["mode"] == "full" else info["routes"]
-    text = _POWERSHELL
-    for key, value in (("__NAME__", title(info)), ("__SERVER__", info["host"]), ("__FILE__", WINDOWS_FILE),
-                       ("__ROUTES__", ", ".join("'%s'" % r for r in routes)),
-                       ("__CA__", base64.b64encode(ca_der(ca_pem)).decode())):
+def windows_script(device, info, ca_pem):
+    ca = ca_der(ca_pem)
+    text = _WINDOWS
+    for key, value in (("__NAME__", title(info)), ("__SERVER__", info["host"]), ("__DEVICE__", device["name"]),
+                       ("__PASSWORD__", device["password"]), ("__NETWORK__", info["nets"]["vpn"]),
+                       ("__CA_PRINT__", hashlib.sha1(ca).hexdigest().upper()),        # noqa: S324 (how Windows names it)
+                       ("__CA__", base64.b64encode(ca).decode())):
         text = text.replace(key, value)
     return text.replace("\n", "\r\n").encode("ascii")
 
@@ -194,6 +240,7 @@ connections {
     proposals = aes256gcm16-prfsha384-ecp256, aes256-sha256-modp2048
     local {
       auth = eap-mschapv2
+      id = "%(name)s"
       eap_id = "%(name)s"
     }
     remote {

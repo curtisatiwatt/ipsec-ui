@@ -12,6 +12,7 @@ SOCKET = "/run/ipsec-ui/agent.sock"
 
 MESSAGES = {
     "agent_down": "The VPN service is not running.",
+    "bad_mode": "Choose full (everything) or split (only the VPN itself).",
     "strongswan_down": "Saved, but strongSwan is not answering right now. It takes effect as soon as it is back.",
     "exists": "There already is a device named {name}.",
     "not_found": "There is no device named {name}.",
@@ -43,6 +44,8 @@ def ago(seconds):
 def show_device(d):
     info = d["info"]
     rows = [("Name", d["name"] + (" (disabled)" if d["disabled"] else "")), ("Server", info["host"] or "not set up yet")]
+    if d["own_mode"]:
+        rows.append(("Tunnel", d["own_mode"]))
     if d["kind"] == "client":
         rows += [("Password", d["password"]), ("VPN address", d["ikev2_address"] + " (IKEv2)")]
         if info["l2tp"]["works"]:
@@ -72,6 +75,24 @@ def panel_password(args):
     print("Saved. %s is an administrator of the panel." % args.login)
 
 
+def change_mode(args, call):
+    names = {"full": "everything (full tunnel)", "split": "only the VPN itself (split tunnel)"}
+    if args.device:
+        call("device.update", name=args.device, mode="" if args.mode == "default" else args.mode)
+        print("%s sends through the VPN: %s" % (args.device, names[call("device.get", name=args.device)["info"]["mode"]]))
+    elif args.mode == "default":
+        raise SystemExit("Which device? vpn mode default DEVICE")
+    else:
+        if args.mode:
+            call("settings.update", mode=args.mode)
+        print("Devices send through the VPN: " + names[call("info")["mode"]])
+        own = [(d["name"], names[d["own_mode"]]) for d in call("device.list") if d["own_mode"]]
+        for name, text in own:
+            print("  except %-20s %s" % (name, text))
+    if args.mode:
+        print("Connected devices follow when they reconnect.")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="vpn", description="ipsec-ui %s on the command line" % __version__)
     sub = parser.add_subparsers(dest="cmd", metavar="COMMAND")
@@ -86,6 +107,9 @@ def build_parser():
                        ("disable", "lock a device out, keep its settings"), ("enable", "let it in again"),
                        ("delete", "remove a device for good")):
         sub.add_parser(name, help=text).add_argument("name")
+    p = sub.add_parser("mode", help="what goes through the VPN: everything (full) or only the VPN itself (split)")
+    p.add_argument("mode", nargs="?", choices=("full", "split", "default"), help="default: a device does what the others do")
+    p.add_argument("device", nargs="?", help="change it for this device only")
     p = sub.add_parser("panel-password", help="set the password of a panel login (creates the login if needed)")
     p.add_argument("login", nargs="?", default="admin")
     p.add_argument("--password", help=argparse.SUPPRESS)
@@ -130,6 +154,8 @@ def run(args, call):
         show_device(call("device.get", name=args.name))
     elif args.cmd == "show":
         show_device(call("device.get", name=args.name))
+    elif args.cmd == "mode":
+        change_mode(args, call)
     elif args.cmd == "passwd":
         call("device.password", name=args.name)
         show_device(call("device.get", name=args.name))

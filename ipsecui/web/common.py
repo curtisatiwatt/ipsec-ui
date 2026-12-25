@@ -46,10 +46,22 @@ def is_private(host):
     return host == "localhost" or (names.is_ip(host) and ipaddress.ip_address(host).is_private)
 
 
-def tell_about_networks():
-    """The networks in the VPN have changed. Who has to do something about it?"""
-    flash(_("Devices learn about this when they reconnect. Windows computers need a fresh copy of the script, "
-            "and other site-to-site routers need the network among their remote subnets."), "warn")
+def mode_name(mode):
+    """What goes through the VPN, in a word or two."""
+    return {"full": _("Everything"), "split": _("Only the VPN itself")}[mode]
+
+
+def tell_about_networks(but=""):
+    """The networks in the VPN have changed. Who has to do something about it? `but`: the router whose
+    network it is."""
+    state = call("state")
+    active = [d for d in state["devices"] if not d["disabled"] and d["name"] != but]
+    if any(d["kind"] == "client" and (d["own_mode"] or state["info"]["mode"]) == "split" for d in active):
+        flash(_("Devices learn about this when they reconnect."), "warn")
+    routers = [d["name"] for d in active if d["kind"] == "site"]
+    if routers:
+        flash(_("Add the network to the remote subnets of the other site-to-site routers as well: %(names)s.",
+                names=", ".join(routers)), "warn")
 
 
 def panel_port():

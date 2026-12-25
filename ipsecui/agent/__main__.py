@@ -14,6 +14,7 @@ import threading
 
 from .. import __version__
 from ..rpc import Server
+from .dhcp import Dhcp
 from .engine import Engine
 from .frontend import PORT, Frontend
 from .logs import Syslog
@@ -91,6 +92,10 @@ def main():
     check_container(log)
     Syslog(log).start()
     add_gateway_address(engine.plan.gateway, log)
+    try:
+        Dhcp(engine.plan.gateway, engine.routes_for, log).start()
+    except OSError as exc:
+        log.write("agent", "warning: Windows will not learn what goes through the VPN, port 67 cannot be used: %s" % exc)
 
     # only the panel's very first start needs it, and nothing else should see it
     password = {"ADMIN_PASSWORD": os.environ.pop("ADMIN_PASSWORD", "")}

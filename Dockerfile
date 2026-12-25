@@ -1,8 +1,11 @@
 # syntax=docker/dockerfile:1
 FROM alpine:3.25 AS build
 RUN apk add --no-cache gettext
-COPY ipsecui /opt/ipsec-ui/ipsecui
-RUN cd /opt/ipsec-ui/ipsecui/web \
+COPY rootfs /out
+COPY ipsecui /out/opt/ipsec-ui/ipsecui
+# The modes do not depend on the umask of the checkout: pppd refuses scripts that others may write to
+RUN chmod -R u=rwX,go=rX /out \
+ && cd /out/opt/ipsec-ui/ipsecui/web \
  && for po in translations/*/LC_MESSAGES/messages.po; do msgfmt --check -o "${po%.po}.mo" "$po"; done \
  && rm -f translations/*/LC_MESSAGES/*.po translations/*.pot
 
@@ -14,8 +17,7 @@ RUN apk add --no-cache \
  && addgroup -S -g 10001 ipsecui \
  && adduser -S -D -H -u 10001 -G ipsecui -s /sbin/nologin ipsecui \
  && ln -sf /run/ipsec-ui/private/chap-secrets /etc/ppp/chap-secrets
-COPY rootfs/ /
-COPY --from=build /opt/ipsec-ui /opt/ipsec-ui
+COPY --from=build /out/ /
 ENV PYTHONPATH=/opt/ipsec-ui PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 EXPOSE 500/udp 4500/udp 9500/tcp
 VOLUME /data

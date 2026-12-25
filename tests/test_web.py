@@ -121,21 +121,37 @@ def test_site(admin):
 
 
 def test_who_has_to_know_about_a_new_network(admin):
+    admin.post("/devices", name="phone", kind="client")
     admin.post("/devices", name="depot", kind="site", lan="192.168.50.0/24")
-    assert "when they reconnect" not in admin.text                                  # there is nobody else yet
+    assert "is ready" in admin.text and "alert-warning" not in admin.text           # everything goes through the VPN anyway
     admin.post("/devices", name="lab", kind="site", lan="192.168.51.0/24")
-    assert "when they reconnect" in admin.text
+    assert "other site-to-site routers as well: depot" in admin.text and "when they reconnect" not in admin.text
+    admin.post("/settings/mode", mode="split")
+    assert "Overview" in admin.text and "Saved." in admin.text
     admin.post("/devices/lab/lan", lan="192.168.52.0/24")
-    assert "when they reconnect" in admin.text
+    assert "learn about this when they reconnect" in admin.text and "routers as well: depot" in admin.text
     admin.post("/settings/traffic", mode="split", networks="192.168.1.0/24", dns="")
-    assert "when they reconnect" in admin.text
+    assert "learn about this when they reconnect" in admin.text and "routers as well: depot, lab" in admin.text
     admin.post("/settings/traffic", mode="split", networks="192.168.1.0/24", dns="1.1.1.1")
-    assert "Saved." in admin.text and "when they reconnect" not in admin.text
-    admin.post("/settings/traffic", mode="full", networks="192.168.1.0/24", dns="1.1.1.1")
-    assert "Set up iPhones" in admin.text
+    assert "Saved." in admin.text and "alert-warning" not in admin.text
+
+
+def test_the_mode_of_one_device(admin, app):
+    admin.post("/devices", name="office-pc", kind="client")
+    assert "As for everybody: Everything" in admin.text
+    admin.post("/devices/office-pc/mode", mode="split")
+    assert "office-pc follows when it reconnects" in admin.text
+    assert app.engine.device_get("office-pc")["info"]["mode"] == "split"
+    admin.get("/devices")
+    assert re.search(r'badge[^>]*>Only the VPN itself', admin.text)
+    admin.get("/")
+    assert "1 device has its own setting" in admin.text and 'id="mode-full" value="full" checked' in admin.text
+    admin.post("/devices/office-pc/mode", mode="")
+    assert app.engine.device_get("office-pc")["info"]["mode"] == "full"
 
 
 def test_apple_profile(admin, app):
+    app.engine.settings_update(mode="split")
     admin.post("/devices", name="bob@home", kind="client")
     data = admin.get("/devices/bob@home/files/apple").get_data()
     profile = plistlib.loads(data)
@@ -145,23 +161,25 @@ def test_apple_profile(admin, app):
     assert (ike["RemoteAddress"], ike["LocalIdentifier"], ike["AuthName"]) == ("vpn.example.com", "bob@home", "bob@home")
     assert ike["AuthPassword"] == app.engine.device_get("bob@home")["password"]
     assert ike["ServerCertificateIssuerCommonName"] == app.engine.pki.ca_name()
-    assert "IPv4" not in vpn                                    # split tunnel
-    app.engine.settings_update(mode="full")
+    app.engine.settings_update(mode="split")
+    assert admin.get("/devices/bob@home/files/apple").get_data() == data            # it is up to the server
+    admin.post("/devices/bob@home/password", password="another-password")
     again = plistlib.loads(admin.get("/devices/bob@home/files/apple").get_data())
-    assert again["PayloadContent"][1]["IPv4"] == {"OverridePrimary": 1}
-    assert again["PayloadUUID"] == profile["PayloadUUID"]       # replaces the old one on the device
+    assert again != profile and again["PayloadUUID"] == profile["PayloadUUID"]       # replaces the old one on the device
 
 
 def test_other_files(admin, app):
+    app.engine.settings_update(mode="split")
     admin.post("/devices", name="pc", kind="client")
     android = json.loads(admin.get("/devices/pc/files/android").get_data())
     assert "split-tunneling" not in android
     assert android["type"] == "ikev2-eap" and android["remote"]["addr"] == "vpn.example.com" and android["local"]["eap_id"] == "pc"
     windows = admin.get("/devices/pc/files/windows").get_data()
     windows.decode("ascii")
-    assert b"$routes = @('10.86.0.0/16')" in windows and b"\r\n" in windows and b"__" not in windows.replace(b"__pycache__", b"")
+    assert b"\r\n" in windows and b"__" not in windows and windows.count(b"10.86.") == 1      # the rest comes from the server
+    assert b"$user     = 'pc'" in windows and app.engine.device_get("pc")["password"].encode() in windows
     app.engine.settings_update(mode="full")
-    assert b"$routes = @()" in admin.get("/devices/pc/files/windows").get_data()
+    assert admin.get("/devices/pc/files/windows").get_data() == windows
     assert json.loads(admin.get("/devices/pc/files/android").get_data())["split-tunneling"] == {"block-ipv6": True}
     assert admin.get("/ca.crt").get_data().startswith(b"-----BEGIN CERTIFICATE")
     assert admin.get("/devices/pc/files/nonsense").status_code == 404

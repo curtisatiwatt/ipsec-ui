@@ -12,7 +12,7 @@ from .. import __version__, names
 from ..rpc import ApiError, Client
 from . import admin, auth, devices, i18n
 from .accounts import Accounts, SetupLinks, session_secret
-from .common import panel_port
+from .common import mode_name, panel_port
 from .i18n import _
 from .icons import icon
 from .messages import explain
@@ -101,6 +101,7 @@ def _template_helpers(app):
         return {
             "csrf": lambda: Markup('<input type="hidden" name="csrf" value="%s">') % auth.csrf_token(),
             "me": me, "is_admin": bool(me and me["role"] == "admin"), "role_name": auth.role_name,
+            "mode_name": mode_name,
             "asset_v": version, "app_version": __version__, "project_url": PROJECT_URL,
             "html_lang": i18n.html_lang(), "language": i18n.language(), "languages": i18n.LANGUAGES,
             "patterns": names,

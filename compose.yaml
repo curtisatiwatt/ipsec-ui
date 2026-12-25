@@ -17,6 +17,7 @@ services:
     environment:
       VPN_HOST: ${VPN_HOST:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      VPN_MODE: ${VPN_MODE:-full}
       VPN_PREFIX: ${VPN_PREFIX:-10.86}
       PANEL_PORT: ${PANEL_PORT:-9500}
       BEHIND_PROXY: ${BEHIND_PROXY:-}

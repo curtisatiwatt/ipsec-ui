@@ -8,6 +8,7 @@ Needs Docker, nothing else. Clients are containers that use the files a user wou
 KEEP=1 leaves everything running afterwards, VPN_PREFIX=10.97 tests another address range, and
 LEGACY=1 pretends the kernel has no nf_tables.
 """
+import base64
 import http.cookiejar
 import json
 import os
@@ -15,6 +16,7 @@ import pathlib
 import plistlib
 import re
 import shutil
+import socket
 import ssl
 import subprocess
 import sys
@@ -241,6 +243,7 @@ def tests():
     check("logging in works", panel.login("admin", password.group(1)))
     check("the first page is the setup", "/welcome" in panel.get("/")[1])
     check("the address from the browser is suggested", 'value="%s"' % HOST in panel.get("/welcome")[1])
+    check("everything goes through the VPN unless one says otherwise", re.search(r'value="full"[^>]* checked', panel.get("/welcome")[1]))
     status, text, _ = panel.post("/welcome", host=HOST, mode="split")
     check("the setup ends at the device list", status == 200 and "The VPN is running" in text)
     Panel.trusted = True
@@ -264,6 +267,13 @@ def tests():
     ike = next(p for p in profile["PayloadContent"] if p["PayloadType"] == "com.apple.vpn.managed")["IKEv2"]
     ca = next(p for p in profile["PayloadContent"] if p["PayloadType"] == "com.apple.security.root")["PayloadContent"]
     check("a client with the Apple profile's values connects", phone.connect(apple_like(ike, ca)) == PREFIX + ".1.11")
+    # Windows names every certificate authority it knows in its first message. That can be hundreds.
+    phone.sh("cd /etc/swanctl/x509ca && for i in $(seq 600); do openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes"
+             " -keyout /dev/null -out root$i.crt -subj /CN=Root$i -days 9 2>/dev/null; done")
+    check("even with 600 certificate authorities in its first message", phone.connect(apple_like(ike, ca)) == PREFIX + ".1.11"
+          and phone.sh("cat /tmp/charon.log").count("sending cert request for") > 600)
+    phone.sh("cd /etc/swanctl/x509ca && rm root*.crt")
+    phone.connect(apple_like(ike, ca))
     check("the server answers at its VPN address", laptop.reaches(PREFIX + ".1.1"))
     check("devices reach each other", laptop.reaches(PREFIX + ".1.11") and phone.reaches(PREFIX + ".1.10"))
     page = laptop.sh("curl -s --cacert /etc/swanctl/x509ca/ipsec-ui-ca.crt https://%s.1.1:9500/login" % PREFIX, check=False)
@@ -271,6 +281,13 @@ def tests():
     check("the overview lists both", all(n in panel.get("/")[1] for n in ("laptop", "phone", PREFIX + ".1.10")))
     routes = laptop.sh("ip route show table 220")
     check("only VPN traffic goes through the VPN", "default" not in routes and "%s.0.0/16" % PREFIX in routes)
+
+    # Windows introduces itself with its IP address, and asks for its routes once it is connected
+    laptop.connect(windows_like(panel.file("laptop", "script")))
+    check("Windows learns what goes through the VPN", asked_like_windows(laptop) == [PREFIX + ".0.0/16"])
+    check("others keep broadcasts for their own network", "255.255.255.255" in laptop.sh("swanctl --list-sas")
+          and "255.255.255.255" not in phone.sh("swanctl --list-sas"))
+    laptop.connect(panel.file("laptop", "script"))
 
     section("One device, one login")
     second = Box("second", "internet", "203.0.113.13")
@@ -352,10 +369,28 @@ def tests():
     panel.post("/settings/traffic", mode="split", networks="198.51.100.0/24", dns="")
     laptop.connect(panel.file("laptop", "script"))
     check("and reachable once it is added", laptop.reaches("198.51.100.30"))
+    panel.post("/settings/traffic", mode="split", networks="", dns="192.168.50.30")
+    laptop.connect(panel.file("laptop", "script"))
+    log = laptop.sh("cat /tmp/charon.log")
+    check("split tunnel: a name server, for all names", "installing DNS server 192.168.50.30" in log and "INTERNAL_DNS_DOMAIN" in log)
     panel.post("/settings/traffic", mode="full", networks="", dns="")
     laptop.connect(panel.file("laptop", "script"))
     check("full tunnel: everything goes through the VPN", "default" in laptop.sh("ip route show table 220") and laptop.reaches("198.51.100.30"))
     check("full tunnel: DNS servers are handed out", "installing DNS server 1.1.1.1" in laptop.sh("cat /tmp/charon.log"))
+    laptop.connect(windows_like(panel.file("laptop", "script")))
+    check("Windows learns about it", asked_like_windows(laptop) == ["0.0.0.0/1", "128.0.0.0/1"])
+    panel.post("/devices/laptop/mode", mode="split")
+    laptop.connect(windows_like(panel.file("laptop", "script")))
+    check("and when this device differs", asked_like_windows(laptop) == [PREFIX + ".0.0/16", "192.168.50.0/24"])
+    laptop.connect(panel.file("laptop", "script"))
+    check("one device can differ: only the VPN", "default" not in laptop.sh("ip route show table 220") and not laptop.reaches("198.51.100.30", 2))
+    check("and gets no DNS servers", "installing DNS server" not in laptop.sh("cat /tmp/charon.log"))
+    check("the others stay as they are", behind[0][0].sh("swanctl --terminate --ike ipsec-ui >/dev/null; swanctl --initiate --child ipsec-ui >/dev/null; ip route show table 220").startswith("default"))
+    server.vpn("mode", "split")
+    server.vpn("mode", "full", "laptop")
+    laptop.connect(panel.file("laptop", "script"))
+    check("and the other way round, from the command line", "default" in laptop.sh("ip route show table 220") and laptop.reaches("198.51.100.30"))
+    server.vpn("mode", "default", "laptop")
     panel.post("/settings/traffic", mode="split", networks="", dns="", isolate="on")
     laptop.connect(panel.file("laptop", "script"))
     check("devices kept apart do not reach each other", not laptop.reaches(PREFIX + ".1.12", 2))
@@ -456,6 +491,25 @@ secrets { eap-vpn { id = %s
 END
 swanctl --load-all --noprompt
 """ % (pem, ike["RemoteAddress"], dh, ike["LocalIdentifier"], ike["AuthName"], ike["RemoteIdentifier"], dh, ike["AuthName"], ike["AuthPassword"])
+
+
+def windows_like(script):
+    """The setup script for a client that does not say its name before it logs in."""
+    return re.sub(r'\n *id = "[^"]*"(?=\n *eap_id)', "", script)
+
+
+def asked_like_windows(box):
+    """Send the DHCP message Windows sends after connecting -> the subnets in the answer."""
+    message = (b"\x01\x08\x06\x00test" + bytes(4) + socket.inet_aton(box.address()) + bytes(220) + b"\x63\x82\x53\x63"
+               + b"\x35\x01\x08" + b"\x37\x01\xf9" + b"\xff")
+    answer = base64.b64decode(box.sh("echo %s | base64 -d | socat -T2 - UDP4-DATAGRAM:255.255.255.255:67,broadcast,bind=%s:68 | base64" % (
+        base64.b64encode(message).decode(), box.address())))
+    found, data = [], answer[answer.index(b"\x36\x04") + 8:-1] if answer else b""         # after the server's address
+    while data:
+        size = (data[0] + 7) // 8
+        found.append("%s/%d" % (socket.inet_ntoa(data[1:1 + size] + bytes(4 - size)), data[0]))
+        data = data[5 + size:]
+    return found
 
 
 def clean_up():

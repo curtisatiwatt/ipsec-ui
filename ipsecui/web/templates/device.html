@@ -57,6 +57,21 @@
       </div>
     </div>
 
+    {% if not site %}
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">{{ icon('route') }}{{ _('What goes through the VPN') }}</h3></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('devices.mode', name=d.name) }}" data-autosubmit>{{ csrf() }}
+          <select class="form-select" name="mode" aria-label="{{ _('What goes through the VPN') }}">
+            <option value=""{{ ' selected' if not d.own_mode }}>{{ _('As for everybody: %(mode)s', mode=mode_name(info.general_mode)) }}</option>
+            {% for value in ('full', 'split') %}<option value="{{ value }}"{{ ' selected' if d.own_mode == value }}>{{ _('This device: %(mode)s', mode=mode_name(value)) }}</option>{% endfor %}
+          </select>
+          <noscript><button class="btn btn-sm mt-2">{{ _('Save') }}</button></noscript>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
     <div class="card">
       <div class="card-header"><h3 class="card-title">{{ icon('edit') }}{{ _('Note') }}</h3></div>
       <div class="card-body">

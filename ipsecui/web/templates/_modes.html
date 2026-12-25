@@ -1,14 +1,14 @@
-{# The split/full choice: on the first-run page and in the settings. Expects `info`. #}
+{# The full/split choice: on the first-run page and in the settings. Expects `info`. #}
 <div class="form-selectgroup-boxes"><div class="row g-3">
-  {% for value, title, text, ic in [
-    ('split', _('Only the VPN itself'), _('Devices reach each other and the networks you add. Everything else, such as web browsing, goes straight to the internet as before. (Split tunnel)'), 'arrows-split'),
-    ('full', _('Everything'), _('Internet traffic goes through this server as well. For public Wi-Fi, or to appear at the location of the server. (Full tunnel, IPv4 only)'), 'world')] %}
+  {% for value, text, ic in [
+    ('full', _('Internet traffic goes through this server as well: safe on public Wi-Fi, and websites see the address of the server. What most people expect of a VPN. (Full tunnel, IPv4 only)'), 'world'),
+    ('split', _('Devices reach each other and the networks you add. Everything else, such as web browsing, goes straight to the internet as before. (Split tunnel)'), 'arrows-split')] %}
   <div class="col-md-6">
     <label class="form-selectgroup-item d-block h-100">
       <input type="radio" name="mode" value="{{ value }}" class="form-selectgroup-input"{{ ' checked' if info.mode == value }}>
       <span class="form-selectgroup-label d-flex p-3 h-100 text-start">
         <span class="me-3"><span class="form-selectgroup-check"></span></span>
-        <span><span class="fw-medium d-block mb-1">{{ icon(ic, 'me-1 text-primary') }}{{ title }}</span><span class="text-secondary small">{{ text }}</span></span>
+        <span><span class="fw-medium d-block mb-1">{{ icon(ic, 'me-1 text-primary') }}{{ mode_name(value) }}</span><span class="text-secondary small">{{ text }}</span></span>
       </span>
     </label>
   </div>

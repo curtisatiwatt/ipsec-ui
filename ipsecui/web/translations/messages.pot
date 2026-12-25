@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ipsec-ui VERSION\n"
 "Report-Msgid-Bugs-To: https://github.com/curtisatiwatt/ipsec-ui/issues\n"
-"POT-Creation-Date: 2026-12-24 21:22+0000\n"
+"POT-Creation-Date: 2026-12-25 00:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -70,6 +70,12 @@ msgstr ""
 #, python-format
 msgid "%(num)s device"
 msgid_plural "%(num)s devices"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)s device has its own setting."
+msgid_plural "%(num)s devices have their own setting."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -141,6 +147,9 @@ msgstr ""
 msgid "A new password or role logs the user out everywhere."
 msgstr ""
 
+msgid "A single device can differ: choose it on its page."
+msgstr ""
+
 msgid "A site-to-site router"
 msgstr ""
 
@@ -158,6 +167,10 @@ msgid "Add a VPN of the type IPsec/IKEv2 (strongswan): address <code>%(host)s</c
 msgstr ""
 
 msgid "Add device"
+msgstr ""
+
+#, python-format
+msgid "Add the network to the remote subnets of the other site-to-site routers as well: %(names)s."
 msgstr ""
 
 msgid "Add user"
@@ -213,6 +226,10 @@ msgstr ""
 msgid "Are you sure?"
 msgstr ""
 
+#, python-format
+msgid "As for everybody: %(mode)s"
+msgstr ""
+
 msgid "Authentication"
 msgstr ""
 
@@ -251,6 +268,10 @@ msgid "Choose what kind of device this is. This page works for a day; do not pas
 msgstr ""
 
 msgid "Choose your own"
+msgstr ""
+
+#, python-format
+msgid "Click the network icon next to the clock, then VPN → “%(title)s” → Connect."
 msgstr ""
 
 msgid "Close"
@@ -337,7 +358,7 @@ msgstr ""
 msgid "Devices appear here as soon as they connect."
 msgstr ""
 
-msgid "Devices learn about this when they reconnect. Windows computers need a fresh copy of the script, and other site-to-site routers need the network among their remote subnets."
+msgid "Devices learn about this when they reconnect."
 msgstr ""
 
 msgid "Devices reach each other and the networks you add. Everything else, such as web browsing, goes straight to the internet as before. (Split tunnel)"
@@ -369,6 +390,9 @@ msgid "Disconnected. A device that reconnects by itself may be back in seconds. 
 msgstr ""
 
 msgid "Disk"
+msgstr ""
+
+msgid "Double-click it"
 msgstr ""
 
 msgid "Download the profile"
@@ -450,7 +474,7 @@ msgstr ""
 msgid "Install the app"
 msgstr ""
 
-msgid "Internet traffic goes through this server as well. For public Wi-Fi, or to appear at the location of the server. (Full tunnel, IPv4 only)"
+msgid "Internet traffic goes through this server as well: safe on public Wi-Fi, and websites see the address of the server. What most people expect of a VPN. (Full tunnel, IPv4 only)"
 msgstr ""
 
 msgid "It holds the certificate, the user name and the password. Do not pass it on."
@@ -628,6 +652,9 @@ msgstr ""
 msgid "One L2TP device per location."
 msgstr ""
 
+msgid "One click changes it for everybody. Devices follow when they reconnect."
+msgstr ""
+
 msgid "One device, one login"
 msgstr ""
 
@@ -724,9 +751,6 @@ msgstr ""
 msgid "Restart %(name)s? Its connections are cut and devices have to connect again."
 msgstr ""
 
-msgid "Right-click the Start button → Terminal (Admin), change to the download folder and run:"
-msgstr ""
-
 msgid "Role"
 msgstr ""
 
@@ -734,9 +758,6 @@ msgid "Router"
 msgstr ""
 
 msgid "Router settings"
-msgstr ""
-
-msgid "Run it as administrator"
 msgstr ""
 
 msgid "Run the script"
@@ -760,6 +781,10 @@ msgstr ""
 msgid "Saved."
 msgstr ""
 
+#, python-format
+msgid "Saved. %(name)s follows when it reconnects."
+msgstr ""
+
 msgid "Scan this with the phone, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login."
 msgstr ""
 
@@ -770,10 +795,6 @@ msgid "Sent to the device"
 msgstr ""
 
 msgid "Server"
-msgstr ""
-
-#, python-format
-msgid "Server address <code>%(host)s</code>, IPSec identifier <code>%(name)s</code>, user name <code>%(name)s</code> and the password. Leave both certificate fields as they are: the phone knows the certificate from step 1."
 msgstr ""
 
 msgid "Server certificate until"
@@ -798,21 +819,7 @@ msgstr ""
 msgid "Set up a phone"
 msgstr ""
 
-msgid "Set up iPhones, iPads, Macs and Windows computers again with a fresh download. Everything else adapts when it reconnects."
-msgstr ""
-
 msgid "Settings"
-msgstr ""
-
-#, python-format
-msgid "Settings → Network &amp; internet → VPN → “%(title)s”. User name <code>%(name)s</code>, then the password."
-msgstr ""
-
-msgid "Settings → Network → VPN → Add, type <code>IKEv2/IPSec MSCHAPv2</code>."
-msgstr ""
-
-#, python-format
-msgid "Settings → Security → Encryption & credentials → Install a certificate → CA certificate: choose <a href=\"%(url)s\">ca.crt</a>."
 msgstr ""
 
 msgid "Settings → VPN."
@@ -852,7 +859,7 @@ msgstr ""
 msgid "Subnet saved. Change it in the router as well."
 msgstr ""
 
-msgid "Tap the profile. For a permanent connection, turn on “Always-on VPN” in Android's VPN settings."
+msgid "Tap the profile, and allow what Android asks for the first time. For a permanent connection, turn on “Always-on VPN” in Android's VPN settings."
 msgstr ""
 
 msgid "Teltonika (RutOS), field by field"
@@ -918,9 +925,6 @@ msgstr ""
 msgid "The same for all devices, and used by L2TP only."
 msgstr ""
 
-msgid "The same for every device. It adds the connection and the certificate, with stronger encryption than Windows chooses by itself."
-msgstr ""
-
 msgid "The server address is set by VPN_HOST in the container's environment. Change it there."
 msgstr ""
 
@@ -939,6 +943,10 @@ msgid "There is nothing at this address."
 msgstr ""
 
 msgid "This device is disabled and cannot connect. Everything below works again as soon as you enable it."
+msgstr ""
+
+#, python-format
+msgid "This device: %(mode)s"
 msgstr ""
 
 msgid "This form has expired. Reload the page and try again."
@@ -1027,6 +1035,9 @@ msgstr ""
 msgid "Welcome"
 msgstr ""
 
+msgid "What goes through the VPN"
+msgstr ""
+
 msgid "What should go through the VPN?"
 msgstr ""
 
@@ -1039,7 +1050,7 @@ msgstr ""
 msgid "Who may log in here. This has nothing to do with VPN logins."
 msgstr ""
 
-msgid "Without an app: Android 11 and later"
+msgid "Windows warns about files from the internet: choose Run, or More info → Run anyway. Then say yes when it asks for permission."
 msgstr ""
 
 #, python-format

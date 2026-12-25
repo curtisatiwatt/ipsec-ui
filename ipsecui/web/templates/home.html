@@ -42,6 +42,24 @@
   <div class="col-lg-4">
     <div class="stack">
       <div class="card">
+        <div class="card-header"><h3 class="card-title">{{ icon('route') }}{{ _('What goes through the VPN') }}</h3></div>
+        <div class="card-body">
+          <form method="post" action="{{ url_for('admin.save_settings', section='mode') }}" data-autosubmit>{{ csrf() }}
+            <div class="btn-group w-100" role="group" aria-label="{{ _('What goes through the VPN') }}">
+              {% for value in ('full', 'split') %}
+              <input type="radio" class="btn-check" name="mode" id="mode-{{ value }}" value="{{ value }}"{{ ' checked' if info.mode == value }}>
+              <label class="btn px-2" for="mode-{{ value }}">{{ mode_name(value) }}</label>
+              {% endfor %}
+            </div>
+            <noscript><button class="btn btn-sm mt-2">{{ _('Save') }}</button></noscript>
+          </form>
+          {%- set own = state.devices|selectattr('own_mode')|rejectattr('own_mode', 'equalto', info.mode)|list|length %}
+          <div class="text-secondary small mt-2">{{ _('One click changes it for everybody. Devices follow when they reconnect.') }}
+            {% if own %}{{ ngettext('%(num)s device has its own setting.', '%(num)s devices have their own setting.', own) }}{% else %}{{ _('A single device can differ: choose it on its page.') }}{% endif %}</div>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-header">
           <h3 class="card-title">{{ icon('shield-lock') }}{{ _('Services') }}</h3>
           <div class="card-actions">{% if trouble %}<span class="status status-red"><span class="status-dot"></span>{{ _('Needs attention') }}</span>{% else %}<span class="status status-green"><span class="status-dot status-dot-animated"></span>{{ _('All good') }}</span>{% endif %}</div>

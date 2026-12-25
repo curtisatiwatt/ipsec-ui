@@ -27,6 +27,7 @@
             <span class="avatar avatar-sm me-2 {{ 'bg-secondary-lt' if d.disabled else 'bg-primary-lt' }}">{{ icon('sitemap' if d.kind == 'site' else 'device-laptop') }}</span>
             <div class="text-truncate cell-name">
               <a href="{{ url_for('devices.page', name=d.name) }}" class="text-reset fw-medium">{{ d.name }}</a>
+              {%- if d.own_mode and d.own_mode != info.mode %} <span class="badge bg-azure-lt ms-1" title="{{ _('What goes through the VPN') }}">{{ mode_name(d.own_mode) }}</span>{% endif %}
               {% if d.note %}<div class="small text-secondary text-truncate">{{ d.note }}</div>{% endif %}
               <div class="d-md-none mt-1 small">{{ device_state(d, sessions) }}</div>
             </div>

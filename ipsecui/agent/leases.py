@@ -9,10 +9,10 @@ import os
 import pwd
 import sqlite3
 
-POOL = "devices"
+POOLS = {"full": 1, "split": 2}     # by what goes through the VPN: DNS servers belong to a pool
 CHARON_USER = "ipsec"               # what strongSwan runs as once it has started
 _FQDN, _USER_FQDN = 2, 3            # strongSwan's identity types for "name" and "name@domain"
-_INTERNAL_IP4_DNS = 3               # IKEv2 configuration attribute
+_DNS, _DNS_DOMAIN = 3, 25           # IKEv2 configuration attributes: INTERNAL_IP4_DNS, INTERNAL_DNS_DOMAIN
 
 _SCHEMA = """
 CREATE TABLE identities (
@@ -74,8 +74,10 @@ class Leases:
                 os.chown(path, user.pw_uid, user.pw_gid)
         with self._open() as db:
             db.executescript(_SCHEMA)
-            db.execute("INSERT INTO pools (id, name, start, end, timeout) VALUES (1, ?, ?, ?, 0)",
-                       (POOL, _packed(self.plan.ikev2_address(1)), _packed(self.plan.ikev2_address(254))))
+            for name, number in POOLS.items():
+                db.execute("INSERT INTO pools (id, name, start, end, timeout) VALUES (?, ?, ?, ?, 0)",
+                           (number, name, _packed(self.plan.ikev2_address(1)), _packed(self.plan.ikev2_address(254))))
+                db.execute("INSERT INTO attribute_pools (id, name) VALUES (?, ?)", (number, name))
 
     @contextlib.contextmanager
     def _open(self):
@@ -83,16 +85,20 @@ class Leases:
             yield db
 
     def sync(self, devices, dns):
-        """devices: {login name: host number}"""
+        """devices: {login name: (host number, mode)}, dns: {mode: servers}"""
         with self._open() as db:
             db.execute("DELETE FROM addresses")
             db.execute("DELETE FROM attributes")
             db.execute("DELETE FROM identities")
-            for name, number in devices.items():
+            for name, (number, mode) in devices.items():
                 identity = db.execute("INSERT INTO identities (type, data) VALUES (?, ?)",
                                       (_USER_FQDN if "@" in name else _FQDN, name.encode())).lastrowid
-                db.execute("INSERT INTO addresses (pool, address, identity) VALUES (1, ?, ?)",
-                           (_packed(self.plan.ikev2_address(number)), identity))
-            for server in dns:
-                db.execute("INSERT INTO attributes (type, value) VALUES (?, ?)",
-                           (_INTERNAL_IP4_DNS, _packed(server)))
+                db.execute("INSERT INTO addresses (pool, address, identity) VALUES (?, ?, ?)",
+                           (POOLS[mode], _packed(self.plan.ikev2_address(number)), identity))
+            for mode, servers in dns.items():
+                attributes = [(_DNS, _packed(server)) for server in servers]
+                if servers and mode == "split":
+                    # Apple devices ask them only for names in these domains. Every name is in the empty one.
+                    attributes.append((_DNS_DOMAIN, b""))
+                db.executemany("INSERT INTO attributes (pool, type, value) VALUES (?, ?, ?)",
+                               [(POOLS[mode], *attribute) for attribute in attributes])

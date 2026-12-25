@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ipsec-ui 1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/curtisatiwatt/ipsec-ui/issues\n"
-"POT-Creation-Date: 2026-12-24 21:22+0000\n"
+"POT-Creation-Date: 2026-12-25 00:43+0000\n"
 "PO-Revision-Date: 2026-12-24 20:33+0000\n"
 "Last-Translator: ipsec-ui contributors\n"
 "Language: zh_CN\n"
@@ -68,6 +68,11 @@ msgstr "%(num)s 天"
 msgid "%(num)s device"
 msgid_plural "%(num)s devices"
 msgstr[0] "%(num)s 台设备"
+
+#, python-format
+msgid "%(num)s device has its own setting."
+msgid_plural "%(num)s devices have their own setting."
+msgstr[0] "有 %(num)s 台设备单独设置了。"
 
 #, python-format
 msgid "%(num)s disabled"
@@ -136,6 +141,9 @@ msgstr "指向这台服务器的域名，或者它的公网 IPv4 地址。推荐
 msgid "A new password or role logs the user out everywhere."
 msgstr "改密码或角色后，对方在所有地方都会退出登录。"
 
+msgid "A single device can differ: choose it on its page."
+msgstr "个别设备可以不一样，在它的页面里单独选。"
+
 msgid "A site-to-site router"
 msgstr "站点到站点路由器"
 
@@ -154,6 +162,10 @@ msgstr "新建 VPN，类型选 IPsec/IKEv2 (strongswan)：地址 <code>%(host)s<
 
 msgid "Add device"
 msgstr "添加设备"
+
+#, python-format
+msgid "Add the network to the remote subnets of the other site-to-site routers as well: %(names)s."
+msgstr "其他站点到站点路由器的远端子网里也要加上这个网段：%(names)s。"
 
 msgid "Add user"
 msgstr "添加用户"
@@ -208,6 +220,10 @@ msgstr "请先让管理员完成初始设置。"
 msgid "Are you sure?"
 msgstr "请确认"
 
+#, python-format
+msgid "As for everybody: %(mode)s"
+msgstr "和大家一样：%(mode)s"
+
 msgid "Authentication"
 msgstr "认证方式"
 
@@ -247,6 +263,10 @@ msgstr "选择这是哪种设备。这个页面一天内有效，不要把链接
 
 msgid "Choose your own"
 msgstr "改成自己的密码"
+
+#, python-format
+msgid "Click the network icon next to the clock, then VPN → “%(title)s” → Connect."
+msgstr "点右下角时钟旁边的网络图标，再点「VPN → %(title)s → 连接」。"
 
 msgid "Close"
 msgstr "关闭"
@@ -332,8 +352,8 @@ msgstr "设备"
 msgid "Devices appear here as soon as they connect."
 msgstr "设备连上以后会显示在这里。"
 
-msgid "Devices learn about this when they reconnect. Windows computers need a fresh copy of the script, and other site-to-site routers need the network among their remote subnets."
-msgstr "设备重新连接后就会生效。Windows 电脑需要重新下载并运行脚本；其他站点到站点路由器要在远端子网里加上这个网段。"
+msgid "Devices learn about this when they reconnect."
+msgstr "设备重新连接后就会生效。"
 
 msgid "Devices reach each other and the networks you add. Everything else, such as web browsing, goes straight to the internet as before. (Split tunnel)"
 msgstr "设备之间可以互访，也能访问你添加的网段。上网等其他流量照旧走本地网络。（分流模式）"
@@ -365,6 +385,9 @@ msgstr "已断开。开了自动重连的设备可能几秒后又会连上，要
 
 msgid "Disk"
 msgstr "磁盘"
+
+msgid "Double-click it"
+msgstr "双击运行"
 
 msgid "Download the profile"
 msgstr "下载描述文件"
@@ -445,8 +468,8 @@ msgstr "安装 strongSwan"
 msgid "Install the app"
 msgstr "安装应用"
 
-msgid "Internet traffic goes through this server as well. For public Wi-Fi, or to appear at the location of the server. (Full tunnel, IPv4 only)"
-msgstr "上网流量也经过这台服务器。适合连公共 Wi-Fi，或者需要用服务器所在地的网络时。（全局模式，只管 IPv4）"
+msgid "Internet traffic goes through this server as well: safe on public Wi-Fi, and websites see the address of the server. What most people expect of a VPN. (Full tunnel, IPv4 only)"
+msgstr "上网流量也经过这台服务器：连公共 Wi-Fi 更安全，网站看到的是服务器的地址。大多数人想要的 VPN 就是这样。（全局模式，只管 IPv4）"
 
 msgid "It holds the certificate, the user name and the password. Do not pass it on."
 msgstr "文件里有证书、用户名和密码，不要转发给别人。"
@@ -623,6 +646,9 @@ msgstr "再输一次"
 msgid "One L2TP device per location."
 msgstr "同一个地方只能有一台 L2TP 设备。"
 
+msgid "One click changes it for everybody. Devices follow when they reconnect."
+msgstr "点一下，所有设备一起改，重新连接后生效。"
+
 msgid "One device, one login"
 msgstr "一台设备一个登录"
 
@@ -719,9 +745,6 @@ msgstr "重启"
 msgid "Restart %(name)s? Its connections are cut and devices have to connect again."
 msgstr "重启 %(name)s？相关的连接都会断开，设备需要重新连接。"
 
-msgid "Right-click the Start button → Terminal (Admin), change to the download folder and run:"
-msgstr "右键点开始按钮 → 终端（管理员），进入下载目录后运行："
-
 msgid "Role"
 msgstr "角色"
 
@@ -730,9 +753,6 @@ msgstr "路由器"
 
 msgid "Router settings"
 msgstr "路由器参数"
-
-msgid "Run it as administrator"
-msgstr "以管理员身份运行"
 
 msgid "Run the script"
 msgstr "运行脚本"
@@ -755,6 +775,10 @@ msgstr "已保存，但 strongSwan 暂时没有响应，等它恢复后自动生
 msgid "Saved."
 msgstr "已保存。"
 
+#, python-format
+msgid "Saved. %(name)s follows when it reconnects."
+msgstr "已保存，%(name)s 重新连接后生效。"
+
 msgid "Scan this with the phone, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login."
 msgstr "用手机扫一扫，或者把链接发给使用这台设备的人。打开的页面里有配置文件和步骤，不需要登录。"
 
@@ -766,10 +790,6 @@ msgstr "发送到设备"
 
 msgid "Server"
 msgstr "服务器"
-
-#, python-format
-msgid "Server address <code>%(host)s</code>, IPSec identifier <code>%(name)s</code>, user name <code>%(name)s</code> and the password. Leave both certificate fields as they are: the phone knows the certificate from step 1."
-msgstr "服务器地址 <code>%(host)s</code>，IPSec 标识符 <code>%(name)s</code>，用户名 <code>%(name)s</code>，再填密码。两个证书选项保持默认：第 1 步装好的证书手机会自己用上。"
 
 msgid "Server certificate until"
 msgstr "服务器证书有效期"
@@ -793,22 +813,8 @@ msgstr "设置 %(name)s"
 msgid "Set up a phone"
 msgstr "设置手机"
 
-msgid "Set up iPhones, iPads, Macs and Windows computers again with a fresh download. Everything else adapts when it reconnects."
-msgstr "iPhone、iPad、Mac 和 Windows 电脑需要重新下载配置再装一次，其他设备重新连接后自动生效。"
-
 msgid "Settings"
 msgstr "设置"
-
-#, python-format
-msgid "Settings → Network &amp; internet → VPN → “%(title)s”. User name <code>%(name)s</code>, then the password."
-msgstr "设置 → 网络和 Internet → VPN →「%(title)s」。填用户名 <code>%(name)s</code> 和密码。"
-
-msgid "Settings → Network → VPN → Add, type <code>IKEv2/IPSec MSCHAPv2</code>."
-msgstr "设置 → 网络 → VPN → 添加，类型选 <code>IKEv2/IPSec MSCHAPv2</code>。"
-
-#, python-format
-msgid "Settings → Security → Encryption & credentials → Install a certificate → CA certificate: choose <a href=\"%(url)s\">ca.crt</a>."
-msgstr "设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书，选 <a href=\"%(url)s\">ca.crt</a>。"
 
 msgid "Settings → VPN."
 msgstr "在「设置 → VPN」里打开开关。"
@@ -847,8 +853,8 @@ msgstr "路由器下面的网段"
 msgid "Subnet saved. Change it in the router as well."
 msgstr "网段已保存，路由器里也要跟着改。"
 
-msgid "Tap the profile. For a permanent connection, turn on “Always-on VPN” in Android's VPN settings."
-msgstr "点一下这个配置就会连接。想一直保持连接，就在安卓的 VPN 设置里打开「始终开启的 VPN」。"
+msgid "Tap the profile, and allow what Android asks for the first time. For a permanent connection, turn on “Always-on VPN” in Android's VPN settings."
+msgstr "点一下这个配置就会连接，第一次连接时安卓会请求几项权限，都点允许。想一直保持连接，就在安卓的 VPN 设置里打开「始终开启的 VPN」。"
 
 msgid "Teltonika (RutOS), field by field"
 msgstr "Teltonika（RutOS）逐项填写"
@@ -913,9 +919,6 @@ msgstr "路由器的局域网网段，不能和 VPN 里的其他网段重复。�
 msgid "The same for all devices, and used by L2TP only."
 msgstr "所有设备共用，只有 L2TP 用到。"
 
-msgid "The same for every device. It adds the connection and the certificate, with stronger encryption than Windows chooses by itself."
-msgstr "所有设备用同一个脚本。它会添加连接和证书，并换上比 Windows 默认更强的加密。"
-
 msgid "The server address is set by VPN_HOST in the container's environment. Change it there."
 msgstr "服务器地址由容器环境变量 VPN_HOST 设定，请到那里修改。"
 
@@ -935,6 +938,10 @@ msgstr "这个地址没有内容。"
 
 msgid "This device is disabled and cannot connect. Everything below works again as soon as you enable it."
 msgstr "这台设备已停用，不能连接。重新启用后，下面的一切继续有效。"
+
+#, python-format
+msgid "This device: %(mode)s"
+msgstr "这台设备：%(mode)s"
 
 msgid "This form has expired. Reload the page and try again."
 msgstr "表单已过期，请刷新页面再试。"
@@ -1022,6 +1029,9 @@ msgstr "虚拟 IP"
 msgid "Welcome"
 msgstr "欢迎"
 
+msgid "What goes through the VPN"
+msgstr "哪些流量走 VPN"
+
 msgid "What should go through the VPN?"
 msgstr "哪些流量走 VPN？"
 
@@ -1034,8 +1044,8 @@ msgstr "权限"
 msgid "Who may log in here. This has nothing to do with VPN logins."
 msgstr "能登录这个面板的人，和 VPN 登录无关。"
 
-msgid "Without an app: Android 11 and later"
-msgstr "不装应用：Android 11 及以上"
+msgid "Windows warns about files from the internet: choose Run, or More info → Run anyway. Then say yes when it asks for permission."
+msgstr "Windows 会提醒文件来自网络：点「运行」，或者先点「更多信息」再点「仍要运行」。随后请求许可时点「是」。"
 
 #, python-format
 msgid "Works until %(time)s. Anyone who has the link can connect as this device."
