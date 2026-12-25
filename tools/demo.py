@@ -37,7 +37,7 @@ def build_engine():
     engine = make_engine(work, since=now - 12 * DAY - 7 * HOUR)
     if os.environ.get("DEMO_EMPTY"):
         return engine
-    engine.settings_update(host="vpn.example.com", mode=os.environ.get("DEMO_MODE", "split"))
+    engine.settings_update(host="vpn.example.com", mode=os.environ.get("DEMO_MODE", "full"))
     engine.address = "203.0.113.10"
     devices = [
         ("alice-iphone", "Alice", 41), ("alice-macbook", "Alice", 41), ("bob-thinkpad", "Bob, remote", 38),
@@ -51,6 +51,7 @@ def build_engine():
         engine.device_add(name, kind="site", lan=lan, note=note, by="admin")
         engine.store.data["devices"][name]["created"] = now - 20 * DAY
     engine.device_disable("old-tablet")
+    engine.device_update("bob-thinkpad", mode="split")
 
     def online(ident, kind, device, address, remote, seconds, rx, tx, cipher="AES_GCM_16-256"):
         return {"id": str(ident), "kind": kind, "device": device, "address": address, "remote": remote, "seconds": seconds,

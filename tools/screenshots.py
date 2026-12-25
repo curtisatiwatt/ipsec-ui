@@ -36,6 +36,8 @@ body { display: inline-block; background: transparent; font: 13px Inter, sans-se
 .hero { padding-right: 176px }
 .hero .phone { position: absolute; right: 40px; bottom: 34px }
 .phones { display: flex; gap: 44px; padding: 48px 64px }
+.cards { display: flex; align-items: flex-start; gap: 36px; padding: 36px 44px }
+.cards img { display: block; border-radius: 9px; box-shadow: 0 1px 3px rgba(20, 10, 60, .16), 0 14px 36px rgba(20, 10, 60, .2) }
 .social { position: relative; width: 1280px; height: 640px; overflow: hidden; color: #fff;
           background: radial-gradient(120% 130% at 0% 0%, #5b21b6 0%, #2e1065 42%, #1e1b4b 74%, #083344 100%) }
 .social .words { position: absolute; left: 72px; top: 128px; width: 440px }
@@ -67,12 +69,16 @@ def phone(png):
     return '<div class="phone"><img src="%s"></div>' % data_url(png)
 
 
+def card(png):
+    return '<img src="%s" width="%d">' % (data_url(png), int.from_bytes(png[16:20], "big") // 2)
+
+
 class Camera:
     def __init__(self, browser):
         self.browser = browser
 
-    def visit(self, path, *, lang="en", dark=False, mobile=False, before=None, scroll=0):
-        """One page as the visitor sees it -> PNG, twice the size for sharp text."""
+    def visit(self, path, *, lang="en", dark=False, mobile=False, before=None, only=None):
+        """One page as the visitor sees it, or the part of it `only` selects -> PNG, twice the size for sharp text."""
         context = self.browser.new_context(
             viewport=PHONE if mobile else DESKTOP, is_mobile=mobile, has_touch=mobile, device_scale_factor=2,
             user_agent=IPHONE if mobile else None,
@@ -91,10 +97,10 @@ class Camera:
         page.add_style_tag(content=FONTS)
         # what the demo server cannot know: the address it pretends to have
         page.evaluate("""([from, to]) => document.querySelectorAll('input').forEach(i => { i.value = i.value.replace(from, to) })""",
-                      [BASE.replace("http://", "https://"), "https://vpn.example.com:9500"])
-        page.evaluate("y => { document.activeElement && document.activeElement.blur(); window.scrollTo(0, y) }", scroll)
+                      [BASE, "https://vpn.example.com:9500"])
+        page.evaluate("document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0)")
         page.wait_for_timeout(300)
-        png = page.screenshot()
+        png = (page.locator(only) if only else page).screenshot()
         self.link = page.evaluate("""(document.querySelector('input[value*="/setup/"]') || {}).value || ''""")
         context.close()
         return png
@@ -131,6 +137,8 @@ def main():
             camera.save("device%s.png" % suffix, window(qr), 1.25)
             for name, path in (("devices", "/devices"), ("router", "/devices/warehouse"), ("settings", "/settings")):
                 camera.save("%s%s.png" % (name, suffix), window(camera.visit(path, lang=lang)), 1.25)
+            switches = [camera.visit(path, lang=lang, only=".card:has([name=mode])") for path in ("/", "/devices/bob-thinkpad")]
+            camera.save("switch%s.png" % suffix, '<div class="stage cards">%s</div>' % "".join(card(png) for png in switches), 1.6)
             phones = [camera.visit(path, lang=lang, mobile=True) for path in ("/", "/devices", setup)]
             camera.save("phone%s.png" % suffix, '<div class="stage phones">%s</div>' % "".join(phone(png) for png in phones), 1.4)
         browser.close()
