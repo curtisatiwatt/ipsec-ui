@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ipsec-ui 1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/curtisatiwatt/ipsec-ui/issues\n"
-"POT-Creation-Date: 2026-12-25 00:43+0000\n"
+"POT-Creation-Date: 2026-12-25 10:12+0000\n"
 "PO-Revision-Date: 2026-12-24 20:33+0000\n"
 "Last-Translator: ipsec-ui contributors\n"
 "Language: zh_CN\n"
@@ -73,6 +73,11 @@ msgstr[0] "%(num)s 台设备"
 msgid "%(num)s device has its own setting."
 msgid_plural "%(num)s devices have their own setting."
 msgstr[0] "有 %(num)s 台设备单独设置了。"
+
+#, python-format
+msgid "%(num)s device was disconnected, because its internet access would have stopped. It follows when it reconnects."
+msgid_plural "%(num)s devices were disconnected, because their internet access would have stopped. They follow when they reconnect."
+msgstr[0] "已断开 %(num)s 台设备，不然它们会上不了网。重新连接后就按新的设置来。"
 
 #, python-format
 msgid "%(num)s disabled"
@@ -210,6 +215,9 @@ msgstr "全部服务"
 
 msgid "Also allow traffic between the VPN and the LAN in the router's firewall, without NAT."
 msgstr "还要在路由器的防火墙里放行 VPN 和局域网之间的流量，并且不做 NAT。"
+
+msgid "Also the ID the router introduces itself with. Letters, digits and <code>. _ -</code>"
+msgstr "也是路由器的本端 ID。只能用字母、数字和 <code>. _ -</code>"
 
 msgid "Also the user name for the VPN. Letters, digits and <code>. _ @ -</code>"
 msgstr "也是 VPN 用户名。只能用字母、数字和 <code>. _ @ -</code>"
@@ -358,8 +366,8 @@ msgstr "设备重新连接后就会生效。"
 msgid "Devices reach each other and the networks you add. Everything else, such as web browsing, goes straight to the internet as before. (Split tunnel)"
 msgstr "设备之间可以互访，也能访问你添加的网段。上网等其他流量照旧走本地网络。（分流模式）"
 
-msgid "Devices reach this server and the networks above, but not each other."
-msgstr "设备能访问这台服务器和上面的网段，但彼此不能互访。"
+msgid "Devices reach the networks above, but not each other."
+msgstr "设备能访问上面的网段，但彼此不能互访。"
 
 msgid "Devices still have the old address or name. Set them up again with a fresh download."
 msgstr "设备上还是旧的地址或名称，请重新下载配置再设置一次。"
@@ -535,14 +543,17 @@ msgstr "登录信息"
 msgid "Login name"
 msgstr "登录名"
 
-msgid "Login names are 2-32 letters, digits and . _ @ -"
-msgstr "登录名是 2 到 32 位的字母、数字和 . _ @ -"
+msgid "Login names are 2-32 letters, digits and . _ @ - and start with a letter or digit."
+msgstr "登录名是 2 到 32 位的字母、数字和 . _ @ -，以字母或数字开头。"
 
 msgid "Logs"
 msgstr "日志"
 
 msgid "Logs the user out at once. Devices they added stay as they are."
 msgstr "对方会立即退出登录。对方添加的设备不受影响。"
+
+msgid "Looks after people's devices, nothing else."
+msgstr "只能管理电脑、手机这类设备。"
 
 msgid "Lost a phone? Disable that one device and nothing else changes. If two devices share a login, the one that connected last throws the other one out."
 msgstr "手机丢了，只要停用那一台，其他设备不受影响。两台设备共用一个登录时，后连上的会把先连上的挤下线。"
@@ -555,9 +566,6 @@ msgstr "生成一个链接，不用登录面板就能设置这台设备：手机
 
 msgid "Make a new key? No L2TP device can connect until it has the new one."
 msgstr "生成新密钥？所有 L2TP 设备都要换上新密钥才能再连接。"
-
-msgid "Manages devices, nothing else."
-msgstr "只能管理设备。"
 
 msgid "May do everything."
 msgstr "拥有全部权限。"
@@ -574,6 +582,9 @@ msgstr "%(name)s 的更多操作"
 
 msgid "My account"
 msgstr "我的账号"
+
+msgid "NAT traversal"
+msgstr "NAT 穿透"
 
 msgid "Name"
 msgstr "名称"
@@ -652,8 +663,8 @@ msgstr "点一下，所有设备一起改，重新连接后生效。"
 msgid "One device, one login"
 msgstr "一台设备一个登录"
 
-msgid "Only administrators may open this page."
-msgstr "这个页面只有管理员可以打开。"
+msgid "Only administrators may do this."
+msgstr "只有管理员有这个权限。"
 
 msgid "Only for routers that cannot do IKEv2. Switch it off if you have none: one service less to attack."
 msgstr "只给不支持 IKEv2 的路由器用。没有这种路由器就关掉，少一个可能被攻击的服务。"
@@ -703,6 +714,9 @@ msgstr "第一阶段（IKE）"
 
 msgid "Phase 2 (ESP)"
 msgstr "第二阶段（ESP）"
+
+msgid "Point the phone's camera at this, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login."
+msgstr "用手机自带的相机扫码（不要用微信扫），或者把链接发给使用这台设备的人。打开的页面里有配置文件和步骤，不需要登录。"
 
 #, python-format
 msgid "Points to %(address)s right now."
@@ -779,9 +793,6 @@ msgstr "已保存。"
 msgid "Saved. %(name)s follows when it reconnects."
 msgstr "已保存，%(name)s 重新连接后生效。"
 
-msgid "Scan this with the phone, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login."
-msgstr "用手机扫一扫，或者把链接发给使用这台设备的人。打开的页面里有配置文件和步骤，不需要登录。"
-
 msgid "Search"
 msgstr "搜索"
 
@@ -834,8 +845,14 @@ msgstr "显示 / 隐藏"
 msgid "Site-to-site"
 msgstr "站点到站点"
 
+msgid "Site-to-site routers, and what goes through the VPN"
+msgstr "站点到站点路由器，以及哪些流量走 VPN"
+
 msgid "Sites"
 msgstr "站点"
+
+msgid "Somebody else was faster. Reload the page and look again."
+msgstr "别人刚刚改过，请刷新页面再看一下。"
 
 #, python-format
 msgid "Something went wrong: %(error)s"
@@ -873,6 +890,9 @@ msgstr "VPN 服务没有响应，容器是不是还在启动？"
 
 msgid "The VPN service took too long to answer."
 msgstr "VPN 服务响应超时。"
+
+msgid "The browser warns about the certificate first, because this server made it itself: continue."
+msgstr "浏览器会先提示证书不受信任，因为证书是服务器自己签的，选择继续访问。"
 
 msgid "The connection is closed, and the device has to be set up again before it can come back."
 msgstr "它的连接会断开，这台设备要重新设置才能再连上。"
@@ -961,8 +981,15 @@ msgstr "本面板"
 msgid "This server in the VPN"
 msgstr "服务器的 VPN 地址"
 
+#, python-format
+msgid "This server itself, for example for SSH: <code>%(address)s</code>"
+msgstr "要访问这台服务器本身（例如 SSH），填 <code>%(address)s</code>"
+
 msgid "Three DNS servers at most."
 msgstr "最多填 3 个 DNS。"
+
+msgid "Three at most. L2TP devices get the first two."
+msgstr "最多三个，L2TP 设备只用前两个。"
 
 msgid "To connect everything behind a router, add it as a site-to-site router instead. For routers that only know L2TP, see the next tab."
 msgstr "想把路由器下面的整个网络都接进来，请把它添加为「站点到站点路由器」。只支持 L2TP 的路由器看下一个标签页。"
@@ -1089,8 +1116,8 @@ msgstr "登录 IP"
 msgid "from %(address)s"
 msgstr "来自 %(address)s"
 
-msgid "iPhone and iPad: open the file in Safari, then go to Settings → Profile Downloaded → Install. Mac: double-click the file, then open System Settings → General → Device Management."
-msgstr "iPhone 和 iPad：用 Safari 打开文件，然后到「设置 → 已下载描述文件」里安装。Mac：双击文件，再到「系统设置 → 通用 → 设备管理」里安装。"
+msgid "iPhone and iPad: open this page in Safari and allow the download, then open Settings → Profile Downloaded → Install. If that line is gone, look under General → VPN &amp; Device Management. Mac: double-click the file, then open System Settings → General → Device Management."
+msgstr "iPhone 和 iPad：用 Safari 打开本页并允许下载，然后在「设置 → 已下载描述文件」里安装。看不到这一行的话，到「通用 → VPN 与设备管理」里找。Mac：双击文件，再到「系统设置 → 通用 → 设备管理」里安装。"
 
 msgid "import ca.crt"
 msgstr "导入 ca.crt"

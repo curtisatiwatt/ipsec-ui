@@ -12,7 +12,7 @@ from .. import __version__, names
 from ..rpc import ApiError, Client
 from . import admin, auth, devices, i18n
 from .accounts import Accounts, SetupLinks, session_secret
-from .common import mode_name, panel_port
+from .common import behind_proxy, mode_name, panel_port
 from .i18n import _
 from .icons import icon
 from .messages import explain
@@ -53,10 +53,10 @@ def create_app(agent=None):
 def _first_start(app):
     password = app.accounts.bootstrap(os.environ)
     if password:
-        host = os.environ.get("VPN_HOST") or "<address of this server>"
+        address = "https://%s:%s" % (os.environ.get("VPN_HOST") or "<address of this server>", panel_port())
         line = "=" * 64
         print("\n".join(["", line, "  The panel is ready.", "",
-                         "    Address    https://%s:%s" % (host, panel_port()), "    User       admin",
+                         "    Address    " + ("as set in your reverse proxy" if behind_proxy() else address), "    User       admin",
                          "    Password   " + password, "",
                          "  Shown once. Change it in the panel under My account.", line, ""]), flush=True)
 
@@ -84,7 +84,8 @@ def on_api_error(exc):
 
 
 def on_http_error(exc):
-    texts = {404: _("There is nothing at this address."), 403: _("Only administrators may open this page."),
+    texts = {404: _("There is nothing at this address."), 403: _("Only administrators may do this."),
+             409: _("Somebody else was faster. Reload the page and look again."),
              429: _("Too many requests. Wait a moment and try again.")}
     text = g.get("error_text") or texts.get(exc.code) or exc.description
     return render_template("error.html", code=exc.code, message=text), exc.code
@@ -97,11 +98,10 @@ def _template_helpers(app):
 
     @app.context_processor
     def values():
-        me = auth.current_account()
         return {
             "csrf": lambda: Markup('<input type="hidden" name="csrf" value="%s">') % auth.csrf_token(),
-            "me": me, "is_admin": bool(me and me["role"] == "admin"), "role_name": auth.role_name,
-            "mode_name": mode_name,
+            "me": auth.current_account(), "is_admin": auth.is_admin(), "role_name": auth.role_name,
+            "mode_name": mode_name, "sentences": i18n.sentences,
             "asset_v": version, "app_version": __version__, "project_url": PROJECT_URL,
             "html_lang": i18n.html_lang(), "language": i18n.language(), "languages": i18n.LANGUAGES,
             "patterns": names,
@@ -140,7 +140,7 @@ def datetime(timestamp, fmt="full"):
     """A <time> that app.js shows in the viewer's time zone; UTC without JavaScript."""
     if not timestamp:
         return Markup('<span class="text-secondary">—</span>')
-    text = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(int(timestamp)))
+    text = time.strftime("%Y-%m-%d %H:%M:%S UTC" if fmt == "log" else "%Y-%m-%d %H:%M UTC", time.gmtime(int(timestamp)))
     return Markup('<time data-ts="%d" data-fmt="%s">%s</time>') % (int(timestamp), fmt, text)
 
 

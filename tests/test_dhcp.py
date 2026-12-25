@@ -38,12 +38,12 @@ def test_only_the_one_question_is_understood():
 
 
 def test_answer():
-    nets, left_out = dhcp.encode(["10.86.0.0/16", "192.168.1.0/24", "172.16.4.128/25"], SERVER)
+    nets, sent, left_out = dhcp.encode(["10.86.0.0/16", "192.168.1.0/24", "172.16.4.128/25"], SERVER)
     answer = dhcp.answer(message(), SERVER, nets)
     assert answer[:3] == b"\x02\x08\x06" and answer[4:8] == b"abcd" and answer[28:30] == b"\x01\x02"
     assert socket.inet_ntoa(answer[12:16]) == "10.86.1.12" and answer[16:20] == bytes(4)     # no new address
     assert dhcp.options(answer)[53] == b"\x05" and set(dhcp.options(answer)) == {53, 54, 249}
-    assert decode(dhcp.options(answer)[249]) == ["10.86.0.0/16", "192.168.1.0/24", "172.16.4.128/25"] and not left_out
+    assert decode(dhcp.options(answer)[249]) == ["10.86.0.0/16", "192.168.1.0/24", "172.16.4.128/25"] == sent and not left_out
 
 
 def test_everything_means_two_halves():
@@ -52,10 +52,10 @@ def test_everything_means_two_halves():
 
 def test_as_many_networks_as_windows_reads():
     nets = ["192.168.%d.0/24" % n for n in range(0, 80, 2)] + ["10.86.0.0/16"]
-    data, left_out = dhcp.encode(nets, SERVER)
+    data, sent, left_out = dhcp.encode(nets, SERVER)
     assert len(data) == 255 and decode(data)[0] == "10.86.0.0/16"
-    assert sorted(decode(data) + left_out) == sorted(nets) and len(left_out) == 9
-    assert decode(dhcp.encode(["192.168.0.0/24", "192.168.1.0/24"], SERVER)[0]) == ["192.168.0.0/23"]
+    assert decode(data) == sent and sorted(sent + left_out) == sorted(nets) and len(left_out) == 9
+    assert dhcp.encode(["192.168.0.0/24", "192.168.1.0/24"], SERVER)[1] == ["192.168.0.0/23"]
 
 
 @pytest.fixture
@@ -83,3 +83,14 @@ def test_devices_only_ask_for_themselves(server):
     server.respond(message(address="10.86.1.99"), "10.86.1.99")
     server.respond(b"nonsense", "10.86.1.12")
     assert len(server.sock.sent) == 1
+
+
+def test_asking_all_the_time_gets_one_answer(server, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(dhcp.time, "monotonic", lambda: now[0])
+    for _ in range(50):
+        server.respond(message(), "10.86.1.12")
+    assert len(server.sock.sent) == 1 == len(server.log.tail(100))
+    now[0] += 2                                                 # the next connection
+    server.respond(message(), "10.86.1.12")
+    assert len(server.sock.sent) == 2

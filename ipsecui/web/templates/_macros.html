@@ -68,11 +68,12 @@
 
 {% macro sessions_table(sessions, back='') -%}
 {% if sessions %}
-<div class="table-responsive">
+{# which columns there are depends on the room this card has, see app.css #}
+<div class="table-responsive sessions">
   <table class="table table-vcenter card-table">
     <thead><tr>
-      <th>{{ _('Device') }}</th><th class="d-none d-sm-table-cell">{{ _('VPN address') }}</th><th class="d-none d-md-table-cell">{{ _('Type') }}</th>
-      <th class="d-none d-md-table-cell">{{ _('Traffic') }}</th><th class="d-none d-md-table-cell">{{ _('Duration') }}</th><th class="w-1"></th>
+      <th>{{ _('Device') }}</th><th class="from-small">{{ _('VPN address') }}</th><th class="from-large">{{ _('Type') }}</th>
+      <th class="from-medium">{{ _('Traffic') }}</th><th class="from-medium">{{ _('Duration') }}</th><th class="w-1"></th>
     </tr></thead>
     <tbody>
     {% for s in sessions %}
@@ -80,21 +81,21 @@
       <td>
         <div class="d-flex align-items-center">
           <span class="avatar avatar-sm me-2 bg-green-lt">{{ icon('sitemap' if s.kind == 'site' else 'router' if s.kind == 'l2tp' else 'plug') }}</span>
-          <div class="text-truncate">
+          <div class="text-truncate cell-name">
             {% if s.device %}<a href="{{ url_for('devices.page', name=s.device) }}" class="text-reset fw-medium">{{ s.device }}</a>
             {%- else %}<span class="text-secondary">{{ _('not logged in yet') }}</span>{% endif %}
             <div class="small text-secondary">{{ _('from %(address)s', address=s.remote) }}</div>
-            <div class="small text-secondary d-md-none"><span class="d-sm-none">{{ s.address or '—' }} · </span>{{ session_type(s.kind) }} · {{ s.seconds|duration }}</div>
+            <div class="small text-secondary to-large"><span class="to-small">{{ s.address or '—' }} · </span>{{ session_type(s.kind) }}<span class="to-medium"> · {{ s.seconds|duration }}</span></div>
           </div>
         </div>
       </td>
-      <td class="d-none d-sm-table-cell mono text-nowrap">{{ s.address or '—' }}</td>
-      <td class="d-none d-md-table-cell"><span class="badge bg-purple-lt">{{ session_type(s.kind) }}</span></td>
-      <td class="d-none d-md-table-cell small text-nowrap">
+      <td class="from-small mono text-nowrap">{{ s.address or '—' }}</td>
+      <td class="from-large"><span class="badge bg-purple-lt">{{ session_type(s.kind) }}</span></td>
+      <td class="from-medium small text-nowrap">
         <span title="{{ _('Received from the device') }}">{{ icon('arrow-down', 'icon-sm text-secondary') }}{{ s.rx|size }}</span><br>
         <span title="{{ _('Sent to the device') }}">{{ icon('arrow-up', 'icon-sm text-secondary') }}{{ s.tx|size }}</span>
       </td>
-      <td class="d-none d-md-table-cell text-secondary text-nowrap">{{ s.seconds|duration }}</td>
+      <td class="from-medium text-secondary text-nowrap">{{ s.seconds|duration }}</td>
       <td>
         <form method="post" action="{{ url_for('devices.disconnect') }}" data-confirm="{{ _('Close this connection of %(name)s? A device that reconnects by itself may be back in seconds.', name=s.device or s.remote) }}" data-confirm-button="{{ _('Disconnect') }}" data-confirm-style="warning">{{ csrf() }}
           <input type="hidden" name="kind" value="{{ s.kind }}"><input type="hidden" name="id" value="{{ s.id }}"><input type="hidden" name="back" value="{{ back }}">

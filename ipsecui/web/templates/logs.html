@@ -20,7 +20,7 @@
   {% if entries %}
   <div class="log-view" tabindex="0">
     {%- for when, name, text in entries|reverse -%}
-    <div><time data-ts="{{ when|int }}" data-fmt="log">{{ when|int }}</time> <span class="log-source">{{ name }}</span> {{ text }}</div>
+    <div>{{ when|datetime('log') }} <span class="log-source">{{ name }}</span> {{ text }}</div>
     {%- endfor -%}
   </div>
   {% else %}{{ empty('logs', _('Nothing logged')) }}{% endif %}

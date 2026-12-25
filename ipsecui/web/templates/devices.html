@@ -88,12 +88,13 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Close') }}"></button>
       </div>
       <div class="modal-body">
+        {% if is_admin %}
         <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column mb-3">
           {% for value, ic, title, text in [
             ('client', 'device-laptop', _('A device'), _('A computer, a phone, or a router that dials in with a user name and password. Gets one VPN address.')),
             ('site', 'sitemap', _('A site-to-site router'), _('Connects the whole network behind a router. Everything in it keeps its own address.'))] %}
           <label class="form-selectgroup-item flex-fill">
-            <input type="radio" name="kind" value="{{ value }}" class="form-selectgroup-input" data-shows="{{ '#only-' ~ value }}"{{ ' checked' if value == 'client' }}>
+            <input type="radio" name="kind" value="{{ value }}" class="form-selectgroup-input" data-shows="{{ '.only-' ~ value }}"{{ ' checked' if value == 'client' }}>
             <span class="form-selectgroup-label d-flex align-items-center p-3 text-start">
               <span class="me-3"><span class="form-selectgroup-check"></span></span>
               <span><span class="fw-medium d-block">{{ icon(ic, 'me-1 text-primary') }}{{ title }}</span><span class="text-secondary small">{{ text }}</span></span>
@@ -101,17 +102,19 @@
           </label>
           {% endfor %}
         </div>
+        {% endif %}
         <div class="mb-3">
           <label class="form-label required" for="d-name">{{ _('Name') }}</label>
           <input class="form-control" id="d-name" name="name" required maxlength="63" pattern="{{ patterns.DEVICE_PATTERN }}" placeholder="alice-iphone" autocapitalize="off" spellcheck="false">
-          <div class="form-hint">{{ _('Also the user name for the VPN. Letters, digits and <code>. _ @ -</code>') }}</div>
+          <div class="form-hint only-client">{{ _('Also the user name for the VPN. Letters, digits and <code>. _ @ -</code>') }}</div>
+          <div class="form-hint only-site d-none">{{ _('Also the ID the router introduces itself with. Letters, digits and <code>. _ -</code>') }}</div>
         </div>
-        <div class="mb-3 d-none" id="only-site">
+        <div class="mb-3 only-site d-none">
           <label class="form-label required" for="d-lan">{{ _('Subnet behind the router') }}</label>
           <input class="form-control mono" id="d-lan" name="lan" placeholder="192.168.50.0/24" autocapitalize="off" spellcheck="false" data-required>
           <div class="form-hint">{{ _('The router\'s LAN. It must differ from every other network in the VPN. Separate several with commas.') }}</div>
         </div>
-        <div class="mb-3" id="only-client">
+        <div class="mb-3 only-client">
           <label class="form-label" for="d-password">{{ _('Password') }}</label>
           <input class="form-control mono" id="d-password" name="password" minlength="8" maxlength="128" pattern="{{ patterns.PASSWORD_PATTERN }}" placeholder="{{ _('leave empty for a random one') }}" autocapitalize="off" spellcheck="false">
         </div>

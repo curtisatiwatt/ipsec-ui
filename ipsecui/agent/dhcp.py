@@ -7,6 +7,7 @@ no other: addresses and name servers come from strongSwan.
 import ipaddress
 import socket
 import threading
+import time
 
 SERVER_PORT, CLIENT_PORT = 67, 68
 _COOKIE = b"\x63\x82\x53\x63"
@@ -36,20 +37,19 @@ def who_asks(message):
 
 
 def encode(subnets, router):
-    """-> (option 249, what did not fit in). 255 bytes are some 30 networks. The standard says how to
-    go on in a second option, but Windows reads only the last one."""
-    routes, left_out = b"", []
+    """-> (option 249, the networks in it, those that did not fit). 255 bytes are some 30 networks. The
+    standard says how to go on in a second option, but Windows reads only the last one."""
+    routes, sent, left_out = b"", [], []
     # the large ones first, the VPN's own network is one of them
     nets = ipaddress.collapse_addresses(ipaddress.ip_network(s) for s in subnets)
     for net in sorted(nets, key=lambda n: n.prefixlen):
         # Another default route would lose against the one Windows has. Two halves always win.
         parts = net.subnets() if net.prefixlen == 0 else [net]
         entry = b"".join(bytes([p.prefixlen]) + p.network_address.packed[:(p.prefixlen + 7) // 8] + router for p in parts)
-        if len(routes + entry) <= 255:
-            routes += entry
-        else:
-            left_out.append(str(net))
-    return routes, left_out
+        fits = len(routes + entry) <= 255
+        routes += entry if fits else b""
+        (sent if fits else left_out).append(str(net))
+    return routes, sent, left_out
 
 
 def answer(message, server, routes):
@@ -67,22 +67,31 @@ class Dhcp(threading.Thread):
         """`routes_for`: address of a device -> subnets, or [] for a stranger"""
         super().__init__(daemon=True, name="dhcp")
         self.server, self.routes_for, self.log = socket.inet_aton(server), routes_for, log
+        self.asked = {}                         # address -> when. Windows asks once per connection
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("", SERVER_PORT))
 
     def run(self):
         while True:
-            message, (sender, _port) = self.sock.recvfrom(4096)
+            try:
+                message, (sender, _port) = self.sock.recvfrom(4096)
+            except OSError as exc:
+                self.log.write("agent", "DHCP: %s" % exc)
+                time.sleep(10)
+                continue
             try:
                 self.respond(message, sender)
             except Exception as exc:                # the next one may be fine
                 self.log.write("agent", "DHCP: %s: %s" % (type(exc).__name__, exc))
 
     def respond(self, message, sender):
-        subnets = self.routes_for(sender) if who_asks(message) == sender else []
+        now = time.monotonic()
+        if who_asks(message) != sender or now - self.asked.get(sender, -1) < 1:
+            return
+        self.asked[sender] = now                # the firewall lets only devices ask, so there are few
+        subnets = self.routes_for(sender)
         if subnets:
-            routes, left_out = encode(subnets, self.server)
+            routes, sent, left_out = encode(subnets, self.server)
             self.sock.sendto(answer(message, self.server, routes), (sender, CLIENT_PORT))
             self.log.write("agent", "%s (Windows) sends through the VPN: %s%s" % (
-                sender, ", ".join(s for s in subnets if s not in left_out),
-                left_out and "; too many for Windows: " + ", ".join(left_out) or ""))
+                sender, ", ".join(sent), left_out and "; too many for Windows: " + ", ".join(left_out) or ""))

@@ -2,7 +2,7 @@
 {%- set copied = _('copy it from “Router settings”') %}
 <div class="card">
   <div class="card-header"><h3 class="card-title">{{ icon('sitemap') }}{{ _('What to enter in the router') }}</h3>
-    <div class="card-actions"><a class="btn btn-sm" href="{{ files('script') }}">{{ icon('download') }}OpenWrt / Linux: {{ script_file }}</a></div></div>
+    <div class="card-actions downloads"><a class="btn btn-sm" href="{{ files('script') }}" title="{{ script_file }}">{{ icon('download') }}<span class="text-truncate">OpenWrt / Linux: {{ script_file }}</span></a></div></div>
   <div class="card-body">
     <p class="text-secondary">{{ _('The router connects its whole network to the VPN. Nothing gets a new address: devices in the VPN reach <code>%(lan)s</code> as it is, and the other way round.', lan=d.lan|join(', ')) }}</p>
     {{ fields([
@@ -14,7 +14,7 @@
       (_('Remote subnet'), d.reach|join(', ')),
       (_('Phase 1 (IKE)'), 'AES-256 · SHA-256 · DH 14 (MODP 2048)'),
       (_('Phase 2 (ESP)'), 'AES-256 · SHA-256 · ' ~ _('PFS off, or DH 14')),
-      ('NAT traversal', _('on')),
+      (_('NAT traversal'), _('on')),
       (_('Dead peer detection'), '30-60 s'),
     ]) }}
     <p class="text-secondary small">{{ _('Also allow traffic between the VPN and the LAN in the router\'s firewall, without NAT.') }}</p>

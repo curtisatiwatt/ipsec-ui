@@ -5,8 +5,8 @@
 {% macro bar(badge, text, buttons) -%}
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
   <span class="badge bg-green-lt">{{ badge }}</span><span class="text-secondary small">{{ text }}</span>
-  <div class="ms-auto btn-list">
-    {% for url, name, primary in buttons %}<a class="btn btn-sm{{ ' btn-primary' if primary }}" href="{{ url }}">{{ icon('download') }}{{ name }}</a>{% endfor %}
+  <div class="ms-auto btn-list downloads">
+    {% for url, name, primary in buttons %}<a class="btn btn-sm{{ ' btn-primary' if primary }}" href="{{ url }}" title="{{ name }}">{{ icon('download') }}<span class="text-truncate">{{ name }}</span></a>{% endfor %}
   </div>
 </div>
 {%- endmacro %}
@@ -17,7 +17,7 @@
 {{ bar('IKEv2', _('built in: iOS, iPadOS, macOS'), [(files('apple'), d.name ~ '.mobileconfig', true)]) }}
 <ul class="steps steps-vertical">
   {% call step(_('Download the profile')) %}{{ _('It holds the certificate, the user name and the password. Do not pass it on.') }}{% endcall %}
-  {% call step(_('Install it')) %}{{ _('iPhone and iPad: open the file in Safari, then go to Settings → Profile Downloaded → Install. Mac: double-click the file, then open System Settings → General → Device Management.') }}{% endcall %}
+  {% call step(_('Install it')) %}{{ _('iPhone and iPad: open this page in Safari and allow the download, then open Settings → Profile Downloaded → Install. If that line is gone, look under General → VPN &amp; Device Management. Mac: double-click the file, then open System Settings → General → Device Management.') }}{% endcall %}
   {% call step(_('Connect')) %}{{ _('Settings → VPN.') }}{% endcall %}
 </ul>
 {%- endmacro %}

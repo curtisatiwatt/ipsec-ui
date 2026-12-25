@@ -1,14 +1,19 @@
-"""What names, passwords and subnets may look like. Shared by the agent, the panel and the CLI."""
+"""What names, passwords, subnets and switches may look like. Shared by the agent, the panel and the CLI."""
 import ipaddress
 import re
 
 # Also used as HTML `pattern` attributes, hence the escaped hyphens.
 DEVICE_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._@\-]{0,62}"
 PASSWORD_PATTERN = r"[A-Za-z0-9._~+=@%!*,:\-]{8,128}"
-LOGIN_PATTERN = r"[A-Za-z0-9._@\-]{2,32}"
+LOGIN_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._@\-]{1,31}"
 VPN_NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9 ._\-]{0,30}[A-Za-z0-9]"
 
 _HOST_LABEL = re.compile(r"(?!-)[A-Za-z0-9_-]{1,63}(?<!-)")
+
+
+def switched_on(text):
+    """A yes or no from the environment"""
+    return (text or "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def is_ip(text):
@@ -21,8 +26,8 @@ def is_ip(text):
 
 def valid_device(name):
     """A device name is also its VPN user name and its IKE identity. strongSwan would read
-    something that looks like an IP address as an address, so those are refused."""
-    return bool(re.fullmatch(DEVICE_PATTERN, name or "")) and not is_ip(name)
+    something that looks like an IP address, or like a range of them, as that, so those are refused."""
+    return bool(re.fullmatch(DEVICE_PATTERN, name or "")) and not all(is_ip(part) for part in name.split("-"))
 
 
 def valid_password(password):

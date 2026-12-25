@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 printf 'VPN_HOST=%s\nVPN_MODE=split\n' "$1" > .env
-docker build -q -t ghcr.io/curtisatiwatt/ipsec-ui:latest .
+docker build -q -t "$(sed -n 's/^ *image: //p' compose.yaml)" .
 docker compose up -d --wait
 docker exec ipsec-ui vpn add pc
 docker exec ipsec-ui ip addr add 192.168.200.1/32 dev lo

@@ -26,6 +26,16 @@ def test_login_and_logout(admin):
     assert 'id="password"' in admin.text
 
 
+def test_after_logging_out_the_cookie_is_worthless(admin, new_browser):
+    copy, other = new_browser(), new_browser()
+    copy.client.set_cookie("ipsecui", admin.client.get_cookie("ipsecui", domain="vpn.example.com").value, domain="vpn.example.com", secure=True)
+    other.login()
+    assert "Overview" in copy.get("/").get_data(as_text=True)
+    admin.post("/logout")
+    assert 'id="password"' in copy.get("/").get_data(as_text=True)
+    assert "Overview" in other.get("/").get_data(as_text=True)          # that was another login
+
+
 def test_failed_logins_lock_the_address(anonymous):
     for _ in range(5):
         assert anonymous.login(password="wrong").status_code == 200
@@ -84,9 +94,13 @@ def test_setup_comes_first(app, new_browser):
     assert "How do devices reach this server?" in browser.text and 'value="vpn.example.com"' in browser.text
     browser.post("/welcome", host="not a host", mode="split")
     assert "is not a domain name" in browser.text and not app.engine.info()["configured"]
+    browser.get("/devices")
+    assert "How do devices reach this server?" in browser.text
     browser.post("/welcome", host="VPN.Example.com", mode="full")
     assert "Add your first device" in browser.text
     assert app.engine.info()["host"] == "vpn.example.com" and app.engine.info()["mode"] == "full"
+    browser.get("/welcome")
+    assert "Overview" in browser.text                                   # only once
 
 
 # ------------------------------------------------------------------ devices
@@ -148,6 +162,21 @@ def test_the_mode_of_one_device(admin, app):
     assert "1 device has its own setting" in admin.text and 'id="mode-full" value="full" checked' in admin.text
     admin.post("/devices/office-pc/mode", mode="")
     assert app.engine.device_get("office-pc")["info"]["mode"] == "full"
+    app.engine.swan.connected = [{"id": "3", "kind": "ikev2", "device": "office-pc", "address": "10.86.1.10", "remote": "198.51.100.1",
+                                  "seconds": 5, "cipher": "", "rx": 0, "tx": 0, "everything": True}]
+    admin.post("/devices/office-pc/mode", mode="split")
+    assert "1 device was disconnected" in admin.text and "Saved. office-pc" not in admin.text
+
+
+def test_a_new_mode_for_everybody(admin, app):
+    app.engine.device_add("pc")
+    app.engine.device_add("depot", kind="site", lan="192.168.50.0/24")
+    app.engine.swan.connected = [{"id": "3", "kind": "ikev2", "device": "pc", "address": "10.86.1.10", "remote": "198.51.100.1",
+                                  "seconds": 5, "cipher": "", "rx": 0, "tx": 0, "everything": True}]
+    admin.post("/settings/traffic", mode="split", networks="192.168.1.0/24", dns="")            # two changes at once
+    assert "1 device was disconnected" in admin.text and "routers as well: depot" in admin.text
+    admin.post("/settings/mode", mode="full")
+    assert "learn about this when they reconnect" in admin.text and "disconnected" not in admin.text and "routers as well" not in admin.text
 
 
 def test_apple_profile(admin, app):
@@ -181,6 +210,8 @@ def test_other_files(admin, app):
     app.engine.settings_update(mode="full")
     assert admin.get("/devices/pc/files/windows").get_data() == windows
     assert json.loads(admin.get("/devices/pc/files/android").get_data())["split-tunneling"] == {"block-ipv6": True}
+    admin.post("/devices", name="a__PASSWORD__", kind="client", password="my__CA__password")     # like the gaps in the template
+    assert b"$user     = 'a__PASSWORD__'\r\n$password = 'my__CA__password'\r\n" in admin.get("/devices/a__PASSWORD__/files/windows").get_data()
     assert admin.get("/ca.crt").get_data().startswith(b"-----BEGIN CERTIFICATE")
     assert admin.get("/devices/pc/files/nonsense").status_code == 404
 
@@ -216,6 +247,29 @@ def test_setup_link(admin, new_browser, app):
         assert visitor.get(link).status_code == 404, change
 
 
+def test_the_command_line_ends_a_link_too(admin, new_browser, app):
+    """It knows nothing of links. One that got around must not hand out the new password."""
+    engine, visitor = app.engine, new_browser()
+    engine.device_add("phone")
+
+    def link():
+        return "/setup/" + app.links.create(engine.device_get("phone"))
+    current = link()
+    engine.device_password("phone")
+    assert visitor.get(current).status_code == 404 == visitor.get(current + "/apple").status_code and "no longer works" in visitor.text
+    admin.get("/devices/phone")
+    assert "/setup/" not in admin.text and "Create QR code" in admin.text
+    current = link()
+    engine.device_disable("phone")
+    assert visitor.get(current).status_code == 404 and "no longer works" in visitor.text
+    engine.device_enable("phone")
+    current = link()
+    engine.device_delete("phone")
+    assert visitor.get(current).status_code == 404 and "no longer works" in visitor.text and "phone" not in visitor.text
+    engine.device_add("phone")
+    assert visitor.get(current).status_code == 404
+
+
 def test_a_link_nobody_else_can_open(admin, new_browser):
     admin.post("/devices", name="phone", kind="client")
     admin.post("/devices/phone/link")
@@ -229,7 +283,7 @@ def test_a_link_nobody_else_can_open(admin, new_browser):
 def test_setup_link_expires(admin, new_browser, app, monkeypatch):
     from ipsecui.web import accounts
     admin.post("/devices", name="phone", kind="client")
-    token = app.links.create("phone")
+    token = app.links.create(app.engine.device_get("phone"))
     assert new_browser().get("/setup/" + token).status_code == 200
     later = accounts.time.time() + accounts.LINK_SECONDS + 1
     monkeypatch.setattr(accounts.time, "time", lambda: later)
@@ -255,6 +309,41 @@ def test_users_manage_devices_and_nothing_else(helper):
     helper.get("/devices")
     for path in ("/settings/traffic", "/settings/l2tp/key", "/services/restart", "/users", "/users/admin/delete"):
         assert helper.post(path, mode="full").status_code == 403, path
+    assert helper.client.get("/welcome", base_url=helper.base).status_code == 302       # the setup is over
+
+
+def test_users_do_not_decide_where_traffic_goes(admin, helper, app):
+    engine = app.engine
+    engine.settings_update(mode="split")
+    engine.device_add("depot", kind="site", lan="192.168.50.0/24")
+    engine.device_add("tablet")
+    helper.get("/devices")
+    assert "tablet" in helper.text and "depot" not in helper.text and "site-to-site router" not in helper.text
+    assert helper.post("/devices", name="evil", kind="site", lan="192.168.66.0/24").status_code == 403
+    for path in ("", "/files/script"):
+        assert helper.get("/devices/depot" + path).status_code == 403
+    for action in ("lan", "note", "password", "disable", "enable", "delete", "link"):
+        assert helper.post("/devices/depot/" + action, lan="192.168.66.0/24").status_code == 403, action
+    helper.get("/devices/tablet")
+    assert "Only the VPN itself" in helper.text and 'name="mode"' not in helper.text
+    assert helper.post("/devices/tablet/mode", mode="full").status_code == 403
+    engine.swan.connected = [{"id": str(i), "kind": kind, "device": name, "address": "", "remote": "198.51.100.1", "seconds": 5, "cipher": "", "rx": 0, "tx": 0}
+                             for i, (kind, name) in enumerate((("site", "depot"), ("ikev2", "tablet")))]
+    assert helper.post("/sessions/disconnect", id="0", kind="site").status_code == 403
+    helper.get("/devices/tablet")
+    helper.post("/sessions/disconnect", id="0", kind="ikev2", back="device")            # nor under a false name
+    assert engine.swan.terminated == []
+    helper.post("/sessions/disconnect", id="1", kind="ikev2", back="device")
+    assert engine.swan.terminated == ["1"] and engine.device_get("depot")["lan"] == ["192.168.50.0/24"]
+    admin.get("/devices")
+    assert "depot" in admin.text and "A site-to-site router" in admin.text
+
+
+def test_users_before_the_setup(app, new_browser):
+    app.accounts.update("helper", password="another long one", create=True)
+    browser = new_browser()
+    assert browser.login("helper", "another long one").status_code == 403
+    assert "administrator has to finish the setup" in browser.text
 
 
 def test_a_new_password_ends_sessions(admin, helper):
@@ -269,6 +358,16 @@ def test_the_last_administrator_stays(admin, helper):
     admin.post("/users/helper", role="admin")
     admin.post("/users/helper/delete")
     assert "was deleted" in admin.text
+
+
+def test_two_administrators_who_remove_each_other(app):
+    """Both have seen a page that said there were two."""
+    app.accounts.update("second", password="another long one", role="admin", create=True)
+    app.accounts.delete("admin")
+    for change in (lambda: app.accounts.delete("second"), lambda: app.accounts.update("second", role="user")):
+        with pytest.raises(ValueError):
+            change()
+    assert app.accounts.admins() == ["second"]
 
 
 def test_own_password(admin):

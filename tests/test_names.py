@@ -3,14 +3,19 @@ import pytest
 from ipsecui import names
 
 
-@pytest.mark.parametrize("name", ["laptop", "Alice.iPhone_2", "bob@home", "7", "a" * 63])
+@pytest.mark.parametrize("name", ["laptop", "Alice.iPhone_2", "bob@home", "7", "7-8", "10.0.0.1-pc", "a" * 63])
 def test_good_device_names(name):
     assert names.valid_device(name)
 
 
-@pytest.mark.parametrize("name", ["", "-x", ".hidden", "@home", "two words", "a/b", "ü", "a" * 64, "10.0.0.1", 'x"y', "x\n", None])
+@pytest.mark.parametrize("name", ["", "-x", ".hidden", "@home", "two words", "a/b", "ü", "a" * 64, "10.0.0.1", "10.0.0.1-10.0.0.9", "0.0.0.0-255.255.255.255", 'x"y', "x\n", None])
 def test_bad_device_names(name):
     assert not names.valid_device(name)
+
+
+def test_logins():
+    assert all(names.valid_login(login) for login in ("al", "Alex.B-1", "alex@example.com", "a" * 32))
+    assert not any(names.valid_login(login) for login in ("a", "..", ".a", "-a", "_a", "a/b", "a" * 33, "", None))
 
 
 @pytest.mark.parametrize("host", ["vpn.example.com", "203.0.113.10", "a-b.example", "xn--bcher-kva.example"])

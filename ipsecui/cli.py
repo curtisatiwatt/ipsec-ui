@@ -5,7 +5,7 @@ import os
 import sys
 import time
 
-from . import __version__
+from . import __version__, names
 from .rpc import ApiError, Client
 
 SOCKET = "/run/ipsec-ui/agent.sock"
@@ -16,7 +16,8 @@ MESSAGES = {
     "strongswan_down": "Saved, but strongSwan is not answering right now. It takes effect as soon as it is back.",
     "exists": "There already is a device named {name}.",
     "not_found": "There is no device named {name}.",
-    "bad_name": "Names are 1-63 letters, digits and . _ @ - and start with a letter or digit.",
+    "bad_name": "Names are 1-63 letters, digits and . _ @ - and start with a letter or digit. "
+                "They must not look like an IP address.",
     "bad_site_name": "The name of a site-to-site router cannot contain an @.",
     "bad_password": "Passwords are 8-128 letters, digits and . _ ~ + = @ % ! * , : -",
     "bad_network": "{value} is not an IPv4 subnet such as 192.168.50.0/24.",
@@ -66,6 +67,8 @@ def panel_password(args):
         os.setgid(owner.st_gid)
         os.setuid(owner.st_uid)
     accounts = Accounts()
+    if not names.valid_login(args.login) and not accounts.get(args.login):
+        raise SystemExit("Login names are 2-32 letters, digits and . _ @ - and start with a letter or digit.")
     password = args.password or getpass.getpass("New password for %s (at least %d characters): " % (args.login, MIN_PASSWORD))
     if len(password) < MIN_PASSWORD:
         raise SystemExit("Too short: at least %d characters." % MIN_PASSWORD)
@@ -76,21 +79,24 @@ def panel_password(args):
 
 
 def change_mode(args, call):
-    names = {"full": "everything (full tunnel)", "split": "only the VPN itself (split tunnel)"}
+    texts = {"full": "everything (full tunnel)", "split": "only the VPN itself (split tunnel)"}
+    kicked = 0
     if args.device:
-        call("device.update", name=args.device, mode="" if args.mode == "default" else args.mode)
-        print("%s sends through the VPN: %s" % (args.device, names[call("device.get", name=args.device)["info"]["mode"]]))
+        kicked = call("device.update", name=args.device, mode="" if args.mode == "default" else args.mode)["kicked"]
+        print("%s sends through the VPN: %s" % (args.device, texts[call("device.get", name=args.device)["info"]["mode"]]))
     elif args.mode == "default":
         raise SystemExit("Which device? vpn mode default DEVICE")
     else:
         if args.mode:
-            call("settings.update", mode=args.mode)
-        print("Devices send through the VPN: " + names[call("info")["mode"]])
-        own = [(d["name"], names[d["own_mode"]]) for d in call("device.list") if d["own_mode"]]
+            kicked = call("settings.update", mode=args.mode)["kicked"]
+        print("Devices send through the VPN: " + texts[call("info")["mode"]])
+        own = [(d["name"], texts[d["own_mode"]]) for d in call("device.list") if d["own_mode"]]
         for name, text in own:
             print("  except %-20s %s" % (name, text))
     if args.mode:
         print("Connected devices follow when they reconnect.")
+    if kicked:
+        print("%d connection(s) closed, because the internet access of these devices would have stopped." % kicked)
 
 
 def build_parser():

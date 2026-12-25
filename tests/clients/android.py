@@ -122,8 +122,10 @@ def main(package):
     reconnect()
     check("full tunnel: everything", routes() == ["default"] and reaches("10.86.1.1"))
     helper("set", "mode=split", "networks=")
-    reconnect()
-    check("and back", routes() == ["10.86.0.0/16"])
+    deadline = time.monotonic() + 40
+    while routes() != ["10.86.0.0/16"] and time.monotonic() < deadline:
+        time.sleep(1)
+    check("back to a split tunnel: nobody has to touch the phone", routes() == ["10.86.0.0/16"] and reaches("10.86.1.1"))
 
     if failed:
         print("\nOn the screen:", [node["text"] for node in screen() if node.get("text")])

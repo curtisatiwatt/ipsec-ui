@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import plistlib
+import re
 import uuid
 
 _NAMESPACE = uuid.UUID("5b0f7a52-6d6c-4d0e-9c0e-6970736563ff")
@@ -102,6 +103,7 @@ function Test-Trusted {     # not with Test-Path: the drive Cert: is behind at t
     $roots = New-Object Security.Cryptography.X509Certificates.X509Store 'Root', 'LocalMachine'
     $roots.Open('ReadOnly')
     $roots.Certificates.Find('FindByThumbprint', '__CA_PRINT__', $false).Count -gt 0
+    $roots.Close()
 }
 
 try {
@@ -113,7 +115,9 @@ try {
         $ask = @{}
         if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $ask.Verb = 'RunAs' }
         Write-Host 'Windows asks for permission to add the certificate of the VPN server ...'
-        Start-Process certutil.exe @ask -Wait -WindowStyle Hidden -ArgumentList '-f', '-addstore', 'Root', "`"$file`""
+        try {
+            Start-Process certutil.exe @ask -Wait -WindowStyle Hidden -ArgumentList '-f', '-addstore', 'Root', "`"$file`""
+        } catch {}              # somebody said no
         Remove-Item $file
         if (-not (Test-Trusted)) { throw 'The certificate was not added. Run this file again and say yes.' }
     }
@@ -182,12 +186,11 @@ def windows_filename(device):
 
 def windows_script(device, info, ca_pem):
     ca = ca_der(ca_pem)
-    text = _WINDOWS
-    for key, value in (("__NAME__", title(info)), ("__SERVER__", info["host"]), ("__DEVICE__", device["name"]),
-                       ("__PASSWORD__", device["password"]), ("__NETWORK__", info["nets"]["vpn"]),
-                       ("__CA_PRINT__", hashlib.sha1(ca).hexdigest().upper()),        # noqa: S324 (how Windows names it)
-                       ("__CA__", base64.b64encode(ca).decode())):
-        text = text.replace(key, value)
+    values = {"NAME": title(info), "SERVER": info["host"], "DEVICE": device["name"], "PASSWORD": device["password"],
+              "NETWORK": info["nets"]["vpn"], "CA": base64.b64encode(ca).decode(),
+              "CA_PRINT": hashlib.sha1(ca).hexdigest().upper()}                       # noqa: S324 (how Windows names it)
+    # all at once: a name or a password may look like one of these, too
+    text = re.sub("__(%s)__" % "|".join(values), lambda found: values[found[1]], _WINDOWS)
     return text.replace("\n", "\r\n").encode("ascii")
 
 

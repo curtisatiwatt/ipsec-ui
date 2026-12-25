@@ -57,10 +57,13 @@
 .kpi .d-flex { gap: .5rem; }
 .kpi .h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
 .kpi .avatar { border-radius: .6rem; }
+@media (min-width: 992px) and (max-width: 1199.98px) { .kpi .h1 { font-size: 1.4rem; } }
 .avatar-initial { font-weight: 700; }
 .avatar.role-admin { background: rgba(var(--tblr-primary-rgb), .14); color: var(--tblr-primary); }
 .avatar.role-user { background: rgba(66, 153, 225, .14); color: #3b82c4; }
-:root[data-bs-theme=dark] .avatar.role-user { color: #74b4ef; }
+/* on a phone, the avatar is in the dark bar at the top, in both themes */
+:root[data-bs-theme=dark] .avatar.role-admin, .navbar-vertical .avatar.role-admin { color: #b197fc; }
+:root[data-bs-theme=dark] .avatar.role-user, .navbar-vertical .avatar.role-user { color: #74b4ef; }
 .mono { font-family: var(--tblr-font-monospace); font-size: .85em; }
 input.mono { font-size: .85rem; }
 .rotate-270 { transform: rotate(-90deg); }
@@ -75,7 +78,19 @@ body.login-bg {
 }
 
 /* ---- lists and tables ---------------------------------------------------------------- */
-.cell-name { max-width: 16rem; }
+.cell-name { max-width: min(16rem, 100vw - 10rem); }
+/* connections: on the overview they have two thirds of the page, on the page of a device all of it */
+.sessions { container-type: inline-size; }
+.sessions .to-small, .sessions .to-medium, .sessions .to-large { display: none; }
+.sessions .cell-name { max-width: 62cqw; }
+@container (width < 430px) { .sessions .from-small { display: none; } .sessions .to-small { display: inline; } }
+@container (430px <= width < 580px) { .sessions .cell-name { max-width: 45cqw; } }
+@container (width < 580px) { .sessions .from-medium { display: none; } .sessions .to-medium { display: inline; } }
+@container (width >= 580px) { .sessions .cell-name { max-width: 34cqw; } }
+@container (width < 700px) { .sessions .from-large { display: none; } .sessions .to-large { display: block; } }
+/* a file name is as long as the name of the device */
+.downloads { min-width: 0; max-width: 100%; }
+.downloads .btn { max-width: 100%; }
 .dropdown-menu form { margin: 0; }
 .dropdown-menu button.dropdown-item { width: 100%; text-align: start; }
 .empty { padding: 2.5rem 1rem; }
@@ -106,7 +121,7 @@ body.login-bg {
 [data-reveal] .icon-eye-off, [data-reveal].revealed .icon-eye { display: none; }
 [data-reveal].revealed .icon-eye-off { display: inline-block; }
 
-.copy-area { position: fixed; opacity: 0; }
+.copy-area { position: fixed; top: 0; left: 0; opacity: 0; font-size: 16px; }  /* or iPhones zoom in */
 .copy-toast {
   position: fixed; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2000;
   padding: .5rem 1rem; border-radius: 999px; font-size: .85rem; background: #1f1a36; color: #fff;
@@ -130,7 +145,7 @@ body.login-bg {
 .chart-tick { position: absolute; top: 100%; margin-top: .3rem; white-space: nowrap; }
 .chart-key { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; vertical-align: -1px; }
 .chart-legend { display: flex; gap: 1rem; }
-.chart-tip { position: absolute; bottom: calc(100% + .4rem); z-index: 5; padding: .4rem .6rem; border-radius: .4rem; pointer-events: none; white-space: nowrap;
+.chart-tip { position: absolute; top: 0; z-index: 5; padding: .4rem .6rem; border-radius: .4rem; pointer-events: none; white-space: nowrap;
   background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
 .chart-tip-time { color: var(--tblr-secondary); }
 .chart-tip .chart-key { height: 3px; vertical-align: middle; }

@@ -5,26 +5,35 @@ leaves a moment without them.
 """
 import subprocess
 
+from .frontend import PORT as PANEL_PORT
+
 # table -> [(built-in chain, our chain)]
 _HOOKS = {"filter": [("INPUT", "VPN-IN"), ("OUTPUT", "VPN-OUT"), ("FORWARD", "VPN-FORWARD")],
           "nat": [("POSTROUTING", "VPN-NAT")], "mangle": [("FORWARD", "VPN-MSS")]}
 _FROM_IPSEC = "-m policy --dir in --pol ipsec"
 _TO_IPSEC = "-m policy --dir out --pol ipsec"
 _NOT_IPSEC = "-m policy --dir out --pol none"
+_FROM_L2TP = "-i ppp+"
+# Where clouds hand a machine its credentials, over HTTP (the second one: Alibaba Cloud). Some have their
+# name servers at the same address, so only TCP is refused.
+_CLOUD = ["169.254.0.0/16", "100.100.100.200/32"]
 
 
-def rules(plan, *, mode, own, networks, sites, isolate):
-    """-> {table: [lines]}. `own`: {address: mode} of devices that differ from `mode`, `networks`:
-    extra subnets behind the server, `sites`: LANs of site-to-site routers."""
+def rules(plan, *, mode, own, networks, sites, locked, isolate):
+    """-> {table: [lines]}. `own`: {address: mode} of devices that differ from `mode`, `networks`: extra
+    subnets behind the server, `sites`: LANs of site-to-site routers, `locked`: of disabled ones."""
     ikev2, l2tp = str(plan.ikev2), str(plan.l2tp)
     # (source, how it arrives)
-    sources = [(ikev2, _FROM_IPSEC), (l2tp, "-i ppp+")] + [(lan, _FROM_IPSEC) for lan in sites]
+    sources = [(ikev2, _FROM_IPSEC), (l2tp, _FROM_L2TP)] + [(lan, _FROM_IPSEC) for lan in sites]
 
     # L2TP is only spoken inside IPsec, and only devices may ask for their routes (see dhcp.py)
-    incoming = []
-    for port in (1701, 67):
-        incoming += ["-A VPN-IN -p udp --dport %d %s -j ACCEPT" % (port, _FROM_IPSEC),
-                     "-A VPN-IN -p udp --dport %d -j DROP" % port]
+    incoming = ["-A VPN-IN -p udp --dport 1701 %s -j ACCEPT" % _FROM_IPSEC,
+                "-A VPN-IN -p udp --dport 67 -s %s %s -j ACCEPT" % (ikev2, _FROM_IPSEC)]
+    incoming += ["-A VPN-IN -p udp --dport %d -j DROP" % port for port in (1701, 67)]
+    # Inside the VPN, the panel has one address. At the others it may be waiting for a reverse proxy, and
+    # that one is believed when it says who the visitor is (see frontend.py).
+    incoming += ["-A VPN-IN -p tcp --dport %d %s ! -d %s -j REJECT" % (PANEL_PORT, arrival, plan.gateway)
+                 for arrival in (_FROM_IPSEC, _FROM_L2TP)]
     outgoing = ["-A VPN-OUT -o lo -j RETURN",
                 "-A VPN-OUT -p udp --sport 1701 %s -j DROP" % _NOT_IPSEC]
 
@@ -32,7 +41,7 @@ def rules(plan, *, mode, own, networks, sites, isolate):
     # when one goes offline, what others keep sending to it would otherwise go out unencrypted.
     unreachable = "-j REJECT --reject-with icmp-host-unreachable"
     forward = []
-    for target, wrong_way in [(ikev2, _NOT_IPSEC), (l2tp, "! -o ppp+")] + [(lan, _NOT_IPSEC) for lan in sites]:
+    for target, wrong_way in [(ikev2, _NOT_IPSEC), (l2tp, "! -o ppp+")] + [(lan, _NOT_IPSEC) for lan in sites + locked]:
         outgoing.append("-A VPN-OUT -d %s %s -j DROP" % (target, wrong_way))
         forward.append("-A VPN-FORWARD -d %s %s %s" % (target, wrong_way, unreachable))
     forward.append("-A VPN-FORWARD -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT")
@@ -40,19 +49,19 @@ def rules(plan, *, mode, own, networks, sites, isolate):
         forward.append("-A VPN-FORWARD -s %s %s -j VPN-CLIENT" % (source, arrival))
     forward.append("-A VPN-FORWARD -j DROP")
 
-    # What a device or site may reach
+    # What a device or site may reach: each other and the extra networks. Nothing else in the VPN's own
+    # range, because the machine under this container is there, with all of its services.
     if isolate:
         for source in (ikev2, l2tp):
             for target in (ikev2, l2tp):
                 forward.append("-A VPN-CLIENT -s %s -d %s -j REJECT" % (source, target))
-    for target in [ikev2, l2tp, *sites, plan.docker]:
+    for target in [ikev2, l2tp, *sites, *networks]:
         forward.append("-A VPN-CLIENT -d %s -j ACCEPT" % target)
     forward.append("-A VPN-CLIENT -d %s %s" % (plan.net, unreachable))
-    # Outside: the extra networks, and in full mode the internet for devices (not for whole LANs
-    # behind site-to-site routers)
-    for target in networks:
-        forward.append("-A VPN-CLIENT -d %s -j ACCEPT" % target)
+    # In full mode also the internet, for devices and not for whole LANs behind site-to-site routers
     prohibited = "-j REJECT --reject-with icmp-net-prohibited"
+    for target in _CLOUD:
+        forward.append("-A VPN-CLIENT -p tcp -d %s %s" % (target, prohibited))
     for address, choice in own.items():
         forward.append("-A VPN-CLIENT -s %s/32 %s" % (address, "-j ACCEPT" if choice == "full" else prohibited))
     if mode == "full":

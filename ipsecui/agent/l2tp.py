@@ -92,14 +92,16 @@ class L2tp:
     def argv(self):
         return ["xl2tpd", "-D", "-c", self.conf, "-C", self.control, "-p", self.pidfile]
 
-    def write(self, devices, dns):
-        """devices: {name: (host number, password)}. pppd reads all of this at every login, so
-        nothing needs a restart."""
+    def write(self, devices):
+        """devices: {name: (host number, password, DNS servers)}. pppd reads all of this at every login,
+        so nothing needs a restart."""
         write_private(self.conf, _XL2TPD % {"gateway": self.plan.l2tp_gateway, "options": self.options})
-        write_private(self.options, _PPP + "".join("ms-dns %s\n" % server for server in dns[:2]))
+        write_private(self.options, _PPP)
+        # after "--": options for this login. PPP has room for two DNS servers.
         write_private(self.secrets, "".join(
-            '"%s" * "%s" %s\n' % (name, password, self.plan.l2tp_address(number))
-            for name, (number, password) in devices.items()))
+            '"%s" * "%s" %s --%s\n' % (name, password, self.plan.l2tp_address(number),
+                                       "".join(" ms-dns " + server for server in dns[:2]))
+            for name, (number, password, dns) in devices.items()))
 
     def sessions(self):
         result = []

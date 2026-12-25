@@ -45,7 +45,7 @@
         <table class="table table-vcenter card-table perm-table">
           <thead><tr><th></th><th>{{ role_name('admin') }}</th><th>{{ role_name('user') }}</th></tr></thead>
           <tbody>
-            {% for text, everyone in [(_('Devices: add, see passwords, download, disable, delete'), true), (_('Overview: server and all connections'), false), (_('Settings, logs, restarting services'), false), (_('Panel users'), false), (_('Own name and password'), true)] %}
+            {% for text, everyone in [(_('Devices: add, see passwords, download, disable, delete'), true), (_('Site-to-site routers, and what goes through the VPN'), false), (_('Overview: server and all connections'), false), (_('Settings, logs, restarting services'), false), (_('Panel users'), false), (_('Own name and password'), true)] %}
             <tr><td>{{ text }}</td><td>{{ icon('check', 'text-green') }}</td><td>{% if everyone %}{{ icon('check', 'text-green') }}{% else %}<span class="text-secondary">—</span>{% endif %}</td></tr>
             {% endfor %}
           </tbody>

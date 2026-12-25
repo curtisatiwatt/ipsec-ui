@@ -49,6 +49,11 @@ def ngettext(singular, plural, num, **values):
     return _catalog(language()).ngettext(singular, plural, num) % dict(values, num=num)
 
 
+def sentences(*texts):
+    """One after the other. Chinese has no space between them."""
+    return ("" if language() == "zh_CN" else " ").join(texts)
+
+
 def html_lang():
     return language().replace("_", "-")
 

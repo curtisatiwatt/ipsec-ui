@@ -30,6 +30,7 @@ import urllib.request
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 PROJECT, CLIENT_IMAGE = "ipsecui-e2e", "ipsecui-e2e-client"
+IMAGE = re.search(r"image: (\S+)", (ROOT / "compose.yaml").read_text())[1]
 HOST, SERVER = "vpn.example.test", "203.0.113.2"
 PREFIX = os.environ.get("VPN_PREFIX", "10.86")
 # two devices behind one NAT router, and the network behind a site-to-site router
@@ -86,14 +87,14 @@ class Server:
     def __init__(self):
         self.id = ""
 
-    def start(self):
-        run(*COMPOSE, "up", "-d", "--no-build", "ipsec-ui")
+    def start(self, **settings):
+        """`settings`: what would be in .env"""
+        run(*COMPOSE, "up", "-d", "--pull", "never", "ipsec-ui", env=settings)
         self.id = run(*COMPOSE, "ps", "-q", "ipsec-ui").strip()
         self.healthy()
 
     def healthy(self):
         wait_for("the server", lambda: subprocess.run(["docker", "exec", self.id, "vpn", "health"], capture_output=True).returncode == 0, 60)
-        wait_for("the panel", lambda: Panel.up(), 30)
 
     def log(self):
         res = subprocess.run(["docker", "logs", self.id], capture_output=True, text=True)
@@ -105,6 +106,17 @@ class Server:
     def restart(self):
         run("docker", "restart", self.id)
         self.healthy()
+        wait_for("the panel", Panel.up)
+
+    def sh(self, script):
+        return run("docker", "exec", self.id, "sh", "-c", script)
+
+    def setup_script(self, device):
+        """The same as the panel's download"""
+        code = ("import sys; from ipsecui.rpc import Client; from ipsecui.web import clientfiles\n"
+                "agent = Client('/run/ipsec-ui/agent.sock'); device = agent.call('device.get', name=sys.argv[1])\n"
+                "print(clientfiles.client_script(device, device['info'], agent.call('ca')).decode())")
+        return run("docker", "exec", self.id, "python3", "-P", "-c", code, device)
 
     def in_clear(self, seconds, addresses):
         """Count packets for these addresses that leave the container without encryption, in the background."""
@@ -361,14 +373,22 @@ def tests():
     old.sh("pkill -9 xl2tpd; pkill -9 pppd; pkill -9 charon; ip xfrm state flush; ip xfrm policy flush; sleep 1")
     check("after losing its connection it dials in again", dial() == PREFIX + ".2.14" and laptop.reaches(PREFIX + ".2.14", 8))
     check("and is listed once", server.vpn("status").count("old-router ") == 1)
+    names = "cat /run/ppp/resolv.conf"
+    check("with a split tunnel it keeps its name servers", "1.1.1.1" not in old.sh(names, check=False))
+    panel.post("/devices/old-router/mode", mode="full")
+    check("with a full tunnel it gets ours, although the others do not", dial() and "nameserver 1.1.1.1\nnameserver 9.9.9.9" in old.sh(names))
+    panel.post("/devices/old-router/mode", mode="")
     check("L2TP without IPsec gets no answer", "1701" not in impostor.sh("printf x | nc -u -w2 %s 1701; echo done" % SERVER))
 
     section("Networks behind the server, and full tunnel")
     printer = Box("printer", "office", "198.51.100.30")
     check("an office network is out of reach at first", not laptop.reaches("198.51.100.30", 2))
-    panel.post("/settings/traffic", mode="split", networks="198.51.100.0/24", dns="")
+    machine = PREFIX + ".0.1"
+    check("so is the machine under the container", not laptop.reaches(machine, 2))
+    panel.post("/settings/traffic", mode="split", networks="198.51.100.0/24 %s/32" % machine, dns="")
+    check("which can be added like any network, for those who are connected too", laptop.reaches(machine))
     laptop.connect(panel.file("laptop", "script"))
-    check("and reachable once it is added", laptop.reaches("198.51.100.30"))
+    check("the office is reachable once it is added", laptop.reaches("198.51.100.30"))
     panel.post("/settings/traffic", mode="split", networks="", dns="192.168.50.30")
     laptop.connect(panel.file("laptop", "script"))
     log = laptop.sh("cat /tmp/charon.log")
@@ -377,6 +397,21 @@ def tests():
     laptop.connect(panel.file("laptop", "script"))
     check("full tunnel: everything goes through the VPN", "default" in laptop.sh("ip route show table 220") and laptop.reaches("198.51.100.30"))
     check("full tunnel: DNS servers are handed out", "installing DNS server 1.1.1.1" in laptop.sh("cat /tmp/charon.log"))
+    check("everything, but still not the machine", not laptop.reaches(machine, 1))
+    # stands for the place where a cloud server finds its credentials
+    printer.sh("ip addr add 169.254.169.254/32 dev lo; socat TCP-LISTEN:80,fork SYSTEM:'echo the credentials' >/dev/null 2>&1 &")
+    server.sh("ip route add 169.254.169.254 via 198.51.100.30")
+    ask = "nc -w 2 169.254.169.254 80 </dev/null || true"
+    check("nor the credentials it has from its cloud", "credentials" in server.sh(ask) and "credentials" not in laptop.sh(ask)
+          and laptop.reaches("169.254.169.254"))
+    panel.post("/devices/warehouse/disable")
+    sniffer = server.in_clear(3, "192.168.50.")
+    time.sleep(0.5)
+    check("a disabled site is unreachable", not laptop.reaches("192.168.50.30", 2))
+    check("and what is meant for it does not leave in clear", sniffer.communicate()[0].strip() == "0")
+    panel.post("/devices/warehouse/enable")
+    site.strongswan()
+    site.sh("sh /tmp/setup.sh")
     laptop.connect(windows_like(panel.file("laptop", "script")))
     check("Windows learns about it", asked_like_windows(laptop) == ["0.0.0.0/1", "128.0.0.0/1"])
     panel.post("/devices/laptop/mode", mode="split")
@@ -386,7 +421,9 @@ def tests():
     check("one device can differ: only the VPN", "default" not in laptop.sh("ip route show table 220") and not laptop.reaches("198.51.100.30", 2))
     check("and gets no DNS servers", "installing DNS server" not in laptop.sh("cat /tmp/charon.log"))
     check("the others stay as they are", behind[0][0].sh("swanctl --terminate --ike ipsec-ui >/dev/null; swanctl --initiate --child ipsec-ui >/dev/null; ip route show table 220").startswith("default"))
-    server.vpn("mode", "split")
+    check("after a change to split tunnel, nobody is stuck without internet", "1 connection(s) closed" in server.vpn("mode", "split")
+          and wait_for("the new routes", lambda: PREFIX + ".0.0/16" in behind[0][0].sh("ip route show table 220"))
+          and "default" not in behind[0][0].sh("ip route show table 220") and behind[0][0].reaches(PREFIX + ".1.1"))
     server.vpn("mode", "full", "laptop")
     laptop.connect(panel.file("laptop", "script"))
     check("and the other way round, from the command line", "default" in laptop.sh("ip route show table 220") and laptop.reaches("198.51.100.30"))
@@ -428,6 +465,10 @@ def tests():
     check("and nothing else", visitor.get("/devices/phone")[1].count('name="password"') == 1 and visitor.get("/setup/guess")[0] == 404)
     panel.post("/devices/phone/link/revoke")
     check("a cancelled link is dead", visitor.get(link)[0] == 404)
+    panel.post("/devices/phone/link")
+    link = re.search(r'value="https://[^"/]+(/setup/[\w-]+)"', panel.get("/devices/phone")[1]).group(1)
+    server.vpn("passwd", "phone")
+    check("and so is one from before a new password", visitor.get(link)[0] == 404)
 
     section("Restart and backup")
     server.restart()
@@ -449,15 +490,31 @@ def tests():
         thread.join()
     check("clicking restart several times does no harm", laptop.connect(panel.file("laptop", "script")) == PREFIX + ".1.10"
           and server.vpn("health").strip() == "ok" and run("docker", "exec", server.id, "pidof", "charon").count(" ") == 0)
-    run("docker", "exec", server.id, "pkill", "charon")
+    server.sh("kill -9 $(cat /run/ipsec-ui/web/nginx.pid)")
+    time.sleep(1)
+    check("so does nginx, even if its workers are still there", wait_for("the panel", Panel.up) and server.log().count("nginx exited") == 1)
+    server.sh("pkill charon")
     check("strongSwan comes back by itself after a crash", wait_for("strongSwan", lambda: "strongswan   running" in server.vpn("status"), 20))
     time.sleep(2)
     check("with everything loaded", laptop.connect(panel.file("laptop", "script")) == PREFIX + ".1.10")
     panel.post("/devices/laptop/delete")
     check("a deleted device is gone", "laptop" not in server.vpn("list") and laptop.refused(script))
 
-    section("Log")
+    section("Behind a reverse proxy")
     log = server.log()
+    server.start(BEHIND_PROXY="1")
+    address = json.loads(run("docker", "inspect", server.id))[0]["NetworkSettings"]["Networks"][PROJECT + "_vpn"]["IPAddress"]
+    phone.connect(server.setup_script("phone"))
+
+    def status(box, url):
+        """What the login page answers, 000 if nobody does"""
+        return box.sh("curl -sk -m 3 -o /dev/null -w '%%{http_code}' %s/login || true" % url)
+    check("the panel speaks plain http with the proxy", wait_for("nginx", lambda: status(impostor, "http://%s:9500" % SERVER) == "200"))
+    check("https inside the VPN", status(phone, "https://%s.1.1:9500" % PREFIX) == "200")
+    check("where nobody gets past the proxy", status(phone, "http://%s:9500" % address) == "000" and phone.reaches(address))
+
+    section("Log")
+    log += server.log()
     check("no Python tracebacks", "Traceback" not in log)
     del printer
 
@@ -524,9 +581,9 @@ def clean_up():
 
 def main():
     if os.environ.get("IMAGE"):
-        run("docker", "tag", os.environ["IMAGE"], "ghcr.io/curtisatiwatt/ipsec-ui:latest")
+        run("docker", "tag", os.environ["IMAGE"], IMAGE)
     else:
-        run(*COMPOSE, "build", timeout=1200)
+        run("docker", "build", "-t", IMAGE, str(ROOT), timeout=1200)
     run("docker", "build", "-q", "-t", CLIENT_IMAGE, "-f", str(HERE / "client.Dockerfile"), str(HERE), timeout=600)
     clean_up()
     DATA.mkdir()
@@ -536,6 +593,7 @@ def main():
         for name, net in LANS.items():
             run("docker", "network", "create", "--internal", "--subnet", net + ".0/24", "--gateway", net + ".254", "%s_%s" % (PROJECT, name))
         server.start()
+        wait_for("the panel", Panel.up)
         tests()
     except Exception as exc:
         crashed = exc

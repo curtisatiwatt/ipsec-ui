@@ -7,8 +7,8 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from .. import names
 from . import chart
 from .accounts import MIN_PASSWORD, ROLES, password_problem, valid_login
-from .auth import NAME_LENGTH, current_account, explain_password, login_required, role_name
-from .common import bad_request, call, is_private, panel_port, tell_about_networks, visited_host
+from .auth import NAME_LENGTH, current_account, explain_password, is_admin, login_required, role_name
+from .common import call, is_private, panel_port, refuse, tell_about_kicked, tell_about_routes, visited_host
 from .i18n import _
 
 bp = Blueprint("admin", __name__)
@@ -45,7 +45,7 @@ def machine():
 @bp.get("/")
 @login_required
 def home():
-    if current_account()["role"] != "admin":
+    if not is_admin():
         return redirect(url_for("devices.index"))
     state = call("state")
     services = {s["name"]: s for s in state["services"]}
@@ -57,8 +57,10 @@ def home():
 @bp.route("/welcome", methods=["GET", "POST"])
 @login_required
 def welcome():
-    if current_account()["role"] != "admin":
-        bad_request(_("An administrator has to finish the setup first."))
+    if call("info")["configured"]:
+        return redirect(url_for("admin.home"))
+    if not is_admin():
+        refuse(_("An administrator has to finish the setup first."))
     if request.method == "POST":
         call("settings.update", host=request.form.get("host", ""), mode=request.form.get("mode", ""))
         flash(_("The VPN is running. Add your first device."), "ok")
@@ -97,13 +99,13 @@ def save_settings(section):
     else:
         abort(404)
     result = call("settings.update", **values)
+    changed = result["changed"]
     flash(_("Saved."), "ok")
-    if result["changed"] == "address":
+    if "address" in changed:
         flash(_("Devices still have the old address or name. Set them up again with a fresh download."), "warn")
-    elif result["changed"] == "mode":
-        flash(_("Devices learn about this when they reconnect."), "warn")
-    elif result["changed"] == "routes":
-        tell_about_networks()
+    if "mode" in changed or "routes" in changed:
+        tell_about_routes(mode="mode" in changed and not result["kicked"], networks="routes" in changed)
+    tell_about_kicked(result["kicked"])
     return redirect(url_for("admin.home" if section == "mode" else "admin.settings"))
 
 
@@ -152,7 +154,7 @@ def add_user():
     if role not in ROLES:
         abort(400)
     if not valid_login(login):
-        error = _("Login names are 2-32 letters, digits and . _ @ -")
+        error = _("Login names are 2-32 letters, digits and . _ @ - and start with a letter or digit.")
     elif current_app.accounts.get(login):
         error = _("There already is a user named %(name)s.", name=login)
     else:
@@ -166,6 +168,14 @@ def add_user():
     flash(_("%(role)s %(name)s was created. Tell them the address of this panel, the login name and the password; "
             "they can change it under My account.", role=role_name(role), name=login), "ok")
     return redirect(url_for("admin.users"))
+
+
+def change_accounts(change, *args, **values):
+    """The pages check everything, but another administrator may have been faster."""
+    try:
+        change(*args, **values)
+    except (KeyError, ValueError):
+        abort(409)
 
 
 def _find_user(login):
@@ -191,8 +201,8 @@ def user(login):
     if problem:
         flash(explain_password(problem), "error")
         return redirect(url_for("admin.user", login=login))
-    current_app.accounts.update(login, role=role, password=password or None,
-                                name=request.form.get("name", "").strip()[:NAME_LENGTH])
+    change_accounts(current_app.accounts.update, login, role=role, password=password or None,
+                    name=request.form.get("name", "").strip()[:NAME_LENGTH])
     if is_self and password:
         session.clear()
         flash(_("Password changed. Log in with the new one."), "ok")
@@ -208,6 +218,6 @@ def delete_user(login):
     _account, is_self, last_admin = _find_user(login)
     if is_self or last_admin:
         abort(400)
-    current_app.accounts.delete(login)
+    change_accounts(current_app.accounts.delete, login)
     flash(_("%(name)s was deleted and logged out.", name=login), "ok")
     return redirect(url_for("admin.users"))

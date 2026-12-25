@@ -4,6 +4,7 @@ Two small JSON files that belong to the panel's own user. VPN devices are the ag
 """
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import secrets
@@ -55,9 +56,10 @@ class _JsonFile:
 
 
 class Accounts:
-    """login -> {"name", "role", "hash", "ver", "created", "created_by", "last_login", "last_ip"}
+    """login -> {"name", "role", "hash", "ver", "created", "created_by", "last_login", "last_ip", "ended"}
 
-    `ver` changes with the password or the role; sessions carry it, so they end at once."""
+    `ver` changes with the password or the role; sessions carry it, so they end at once. `ended`: the
+    sessions somebody logged out of, {id: until when their cookies would have been good}."""
 
     def __init__(self, directory=None):
         self.file = _JsonFile(os.path.join(directory or DATA_DIR, "accounts.json"))
@@ -90,6 +92,7 @@ class Accounts:
             if role is not None and role != account["role"]:
                 account["role"] = role
                 account["ver"] = secrets.token_hex(8)
+                self._somebody_in_charge(accounts)
             if name is not None:
                 account["name"] = name
             account.update(fields)
@@ -98,6 +101,20 @@ class Accounts:
     def delete(self, login):
         with self.file.edit() as accounts:
             accounts.pop(login, None)
+            self._somebody_in_charge(accounts)
+
+    @staticmethod
+    def _somebody_in_charge(accounts):
+        """Looked at while the file is locked: two administrators may be removing each other."""
+        if not any(a["role"] == "admin" for a in accounts.values()):
+            raise ValueError("the last administrator stays")
+
+    def end_session(self, login, ident, until):
+        """Logged out: a copy of the cookie must not work any longer than the cookie."""
+        with self.file.edit() as accounts:
+            if login in accounts:
+                ended = accounts[login].get("ended", {})
+                accounts[login]["ended"] = {**{i: end for i, end in ended.items() if end > time.time()}, ident: until}
 
     def admins(self):
         return [login for login, a in self.all().items() if a["role"] == "admin"]
@@ -119,18 +136,25 @@ class Accounts:
 
 class SetupLinks:
     """One link per device: whoever opens it can install the device's configuration, no login
-    needed. Links expire after a day."""
+    needed. Links expire after a day, and with the password they were made for."""
 
     def __init__(self, directory=None):
         self.file = _JsonFile(os.path.join(directory or DATA_DIR, "links.json"))
 
+    @staticmethod
+    def _seal(device):
+        """Another one after every change of the password, and when a device was deleted and added again.
+        That can happen on the command line, which knows nothing of these links."""
+        return hashlib.sha256(("%(created)s %(password)s" % device).encode()).hexdigest()[:16]
+
     def create(self, device):
+        """`device`: with its password, as the agent describes it"""
         token = secrets.token_urlsafe(24)
         with self.file.edit() as links:
             self._prune(links)
-            for old in [t for t, link in links.items() if link["device"] == device]:
+            for old in [t for t, link in links.items() if link["device"] == device["name"]]:
                 del links[old]
-            links[token] = {"device": device, "expires": int(time.time()) + LINK_SECONDS}
+            links[token] = {"device": device["name"], "seal": self._seal(device), "expires": int(time.time()) + LINK_SECONDS}
         return token
 
     @staticmethod
@@ -138,21 +162,22 @@ class SetupLinks:
         for token in [t for t, link in links.items() if link["expires"] < time.time()]:
             del links[token]
 
-    def device(self, token):
-        """The device a valid link belongs to, or None."""
-        link = self.file.read().get(token)
-        return link["device"] if link and link["expires"] > time.time() else None
+    def name(self, token):
+        """The name of the device this link was made for, or None."""
+        return self.file.read().get(token, {}).get("device")
 
     def current(self, device):
-        """(token, expiry time) of a device's link, or None."""
+        """(token, expiry time) of a device's link, or None if it has none that works."""
+        if device["disabled"] or "password" not in device:
+            return None
         for token, link in self.file.read().items():
-            if link["device"] == device and link["expires"] > time.time():
+            if (link["device"], link.get("seal")) == (device["name"], self._seal(device)) and link["expires"] > time.time():
                 return token, link["expires"]
         return None
 
-    def revoke(self, device):
+    def revoke(self, name):
         with self.file.edit() as links:
-            for old in [t for t, link in links.items() if link["device"] == device]:
+            for old in [t for t, link in links.items() if link["device"] == name]:
                 del links[old]
 
 

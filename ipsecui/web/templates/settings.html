@@ -14,14 +14,16 @@
           <label class="form-label" for="networks">{{ _('Other networks behind this server') }}</label>
           <input class="form-control mono" id="networks" name="networks" value="{{ info.networks|join(', ') }}" placeholder="192.168.1.0/24" autocapitalize="off" spellcheck="false">
           <div class="form-hint">{{ _('For example your home or office LAN. Devices in the VPN can then reach it. Separate several with commas. Networks of site-to-site routers are added automatically.') }}</div>
+          <div class="form-hint">{{ _('This server itself, for example for SSH: <code>%(address)s</code>', address=info.nets.machine ~ '/32') }}</div>
         </div>
         <div class="mt-3">
           <label class="form-label" for="dns">{{ _('DNS servers for devices') }}</label>
           <input class="form-control mono" id="dns" name="dns" value="{{ info.dns|join(', ') }}" placeholder="{{ info.push_dns|join(', ') or _('none: devices keep their own') }}" autocapitalize="off" spellcheck="false">
+          <div class="form-hint">{{ _('Three at most. L2TP devices get the first two.') }}</div>
         </div>
         <label class="form-check form-switch mt-4 mb-0">
           <input class="form-check-input" type="checkbox" name="isolate"{{ ' checked' if info.isolate }}>
-          <span class="form-check-label">{{ _('Keep devices apart') }}<span class="form-check-description">{{ _('Devices reach this server and the networks above, but not each other.') }}</span></span>
+          <span class="form-check-label">{{ _('Keep devices apart') }}<span class="form-check-description">{{ _('Devices reach the networks above, but not each other.') }}</span></span>
         </label>
       </div>
       <div class="card-footer d-flex align-items-center">

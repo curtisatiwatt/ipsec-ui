@@ -81,6 +81,8 @@ class Pki:
             openssl("verify", "-CAfile", self.ca_crt, crt)
             openssl("x509", "-in", crt, "-noout", "-checkend", str(RENEW_BEFORE))
             text = openssl("x509", "-in", crt, "-noout", "-ext", "subjectAltName")
+            if openssl("x509", "-in", crt, "-noout", "-pubkey") != openssl("pkey", "-in", key, "-pubout"):
+                return False                    # only one of the two came back from a backup
         except RuntimeError:
             return False
         found = {e.strip().replace("IP Address:", "IP:") for e in text.split("\n", 1)[-1].split(",")}
@@ -93,8 +95,7 @@ class Pki:
         if self._usable(name, entries):
             return False
         key = openssl(*KEY)
-        write_private(self.path(name + ".key"), key)
-        csr = openssl("req", "-new", "-key", self.path(name + ".key"), "-subj", "/CN=" + hosts[0])
+        csr = openssl("req", "-new", "-key", "/dev/stdin", "-subj", "/CN=" + hosts[0], stdin=key)
         extensions = self.path(name + ".ext")
         # 1.3.6.1.5.5.8.2.2 = ikeIntermediate, which older IKEv2 clients insist on
         write_private(extensions, "\n".join([
@@ -110,5 +111,6 @@ class Pki:
                           "-extfile", extensions, stdin=csr)
         finally:
             os.unlink(extensions)
+        write_private(self.path(name + ".key"), key)
         write_private(self.path(name + ".crt"), crt)
         return True

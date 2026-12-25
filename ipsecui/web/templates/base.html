@@ -23,9 +23,11 @@
   </div>
   {%- endfor %}
 {%- endmacro %}
-{%- macro language_switch(cls='nav-link px-2') %}
+{%- macro language_switch(cls='nav-link px-2', sidebar=false) %}
   {%- for code, label in languages.items() if code != language %}
-  <a href="{{ url_for('auth.set_language', code=code, next=request.full_path) }}" class="{{ cls }}" lang="{{ code|replace('_', '-') }}" rel="nofollow">{{ icon('language') }}<span class="ms-1">{{ label }}</span></a>
+  <a href="{{ url_for('auth.set_language', code=code, next=request.full_path) }}" class="{{ cls }}" lang="{{ code|replace('_', '-') }}" rel="nofollow">
+    {%- if sidebar %}<span class="nav-link-icon">{{ icon('language') }}</span><span class="nav-link-title">{{ label }}</span>
+    {%- else %}{{ icon('language') }}<span class="ms-1">{{ label }}</span>{% endif %}</a>
   {%- endfor %}
 {%- endmacro %}
 {%- macro theme_switch() %}
@@ -91,7 +93,7 @@
             <a class="nav-link" href="{{ url_for('auth.account') }}"><span class="nav-link-icon">{{ icon('user') }}</span><span class="nav-link-title">{{ _('My account') }}</span></a>
           </li>
           <li class="nav-item d-sm-none">
-            {{ language_switch('nav-link') }}
+            {{ language_switch('nav-link', sidebar=true) }}
           </li>
         </ul>
         <div class="sidebar-foot d-none d-lg-flex">

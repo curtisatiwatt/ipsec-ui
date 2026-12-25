@@ -211,6 +211,7 @@ class Swan:
                     "id": sa.get("uniqueid", ""), "kind": kind, "device": name,
                     "address": ", ".join(address), "remote": sa.get("remote-host", ""),
                     "seconds": int(sa.get("established") or 0), "cipher": cipher,
+                    "everything": kind == "ikev2" and "0.0.0.0/0" in (first.get("local-ts") or []),
                     "rx": sum(int(c.get("bytes-in") or 0) for c in children),
                     "tx": sum(int(c.get("bytes-out") or 0) for c in children),
                 })
@@ -218,8 +219,9 @@ class Swan:
 
     @staticmethod
     def terminate(ike_id):
+        """Tells the other end once and does not wait: it may be long gone."""
         with Vici() as vici:
-            vici.request("terminate", {"ike-id": ike_id, "force": "yes", "timeout": "2000"})
+            vici.request("terminate", {"ike-id": ike_id, "force": "yes"})
 
     @staticmethod
     def version():

@@ -77,9 +77,15 @@ def current_account():
         g.me = None
         login = session.get("user")
         account = current_app.accounts.get(login) if login else None
-        if account and hmac.compare_digest(session.get("ver", ""), account["ver"]):
+        if account and hmac.compare_digest(session.get("ver", ""), account["ver"]) \
+                and session.get("id", "") not in account.get("ended", {}):
             g.me = dict(account, login=login)
     return g.me
+
+
+def is_admin():
+    me = current_account()
+    return bool(me and me["role"] == "admin")
 
 
 def login_required(view=None, *, admin=False):
@@ -88,10 +94,9 @@ def login_required(view=None, *, admin=False):
 
     @functools.wraps(view)
     def wrapped(*args, **kwargs):
-        me = current_account()
-        if not me:
+        if not current_account():
             return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
-        if admin and me["role"] != "admin":
+        if admin and not is_admin():
             abort(403)
         return view(*args, **kwargs)
     return wrapped
@@ -118,7 +123,7 @@ def login():
                 current_app.accounts.update(name, last_login=int(time.time()), last_ip=address)
             session.clear()
             session.permanent = True
-            session["user"], session["ver"] = name, account["ver"]
+            session["user"], session["ver"], session["id"] = name, account["ver"], secrets.token_hex(8)
             return redirect(local_path(request.args.get("next")) or url_for("admin.home"))
         throttle.fail(address)
         print("failed login for %r from %s" % (name[:32], address), flush=True)
@@ -130,6 +135,11 @@ def login():
 
 @bp.post("/logout")
 def logout():
+    me = current_account()
+    if me:
+        with contextlib.suppress(OSError):
+            current_app.accounts.end_session(me["login"], session.get("id", ""),
+                                             int(time.time() + current_app.permanent_session_lifetime.total_seconds()))
     session.clear()
     return redirect(url_for("auth.login"))
 

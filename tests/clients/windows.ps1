@@ -47,7 +47,11 @@ foreach ($second in 1..30) {
 }
 Check 'the login is filled in, Connect is all it takes' (Connected)
 
-function Reconnect { rasdial $name /disconnect | Out-Null; Start-Sleep 1; rasdial $name | Out-Null; Start-Sleep 3 }
+function Reconnect {
+    rasdial $name /disconnect | Out-Null
+    foreach ($attempt in 1..3) { Start-Sleep 1; rasdial $name | Out-Null; if (Connected) { break } }
+    Start-Sleep 3
+}
 function Reaches($target) { Test-Connection $target -Count 2 -TimeoutSeconds 2 -Quiet }
 function Routes {
     # without those of the interface itself
@@ -67,8 +71,10 @@ Server 'set mode=full'
 Reconnect
 Check 'full tunnel: everything' ((Routes) -eq '0.0.0.0/1 10.86.0.0/16 128.0.0.0/1' -and (Reaches '10.86.1.1')) (Routes)
 Server 'set mode=split networks= dns='
+foreach ($second in 1..15) { Start-Sleep 1; if (-not (Connected)) { break } }
+Check 'back to a split tunnel: disconnected, or it would be without internet' (-not (Connected)) (Get-VpnConnection $name).ConnectionStatus
 Reconnect
-Check 'and back' ((Routes) -eq '10.86.0.0/16') (Routes)
+Check 'and only the VPN again' ((Routes) -eq '10.86.0.0/16') (Routes)
 
 if ($failed) {
     "`nThe server's log"

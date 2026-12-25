@@ -13,6 +13,7 @@ import sys
 import threading
 
 from .. import __version__
+from ..names import switched_on
 from ..rpc import Server
 from .dhcp import Dhcp
 from .engine import Engine
@@ -25,10 +26,6 @@ RUN_DIR = "/run/ipsec-ui"
 AGENT_SOCKET = RUN_DIR + "/agent.sock"
 WEB_USER = "ipsecui"
 CHARON = "/usr/lib/strongswan/charon"
-
-
-def truthy(value):
-    return (value or "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def supplied_certificate(environ):
@@ -99,7 +96,7 @@ def main():
 
     # only the panel's very first start needs it, and nothing else should see it
     password = {"ADMIN_PASSWORD": os.environ.pop("ADMIN_PASSWORD", "")}
-    behind_proxy = truthy(os.environ.get("BEHIND_PROXY"))
+    behind_proxy = switched_on(os.environ.get("BEHIND_PROXY"))
     if behind_proxy and ":" not in os.environ.get("PANEL_PORT", ""):
         log.write("agent", "warning: the panel speaks plain http now, on a port that is open to everyone. "
                            "Put PANEL_PORT=127.0.0.1:%d into .env" % PORT)

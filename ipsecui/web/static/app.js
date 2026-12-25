@@ -27,9 +27,11 @@
     function fallback() {
       var area = document.createElement("textarea");
       area.value = value;
+      area.readOnly = true;                         // no keyboard on phones
       area.className = "copy-area";
       document.body.appendChild(area);
       area.select();
+      area.setSelectionRange(0, value.length);      // iPhones need this one
       var ok = false;
       try { ok = document.execCommand("copy"); } catch (e) { /* not allowed */ }
       area.remove();
@@ -75,9 +77,9 @@
       when.textContent = clock(start) + " – " + clock(end);
       tip.append(when, line("chart-rx", slot.getAttribute("data-tip-rx")), line("chart-tx", slot.getAttribute("data-tip-tx")));
       slot.closest(".chart-plot").appendChild(tip);
-      var plot = tip.parentElement.getBoundingClientRect(), box = slot.getBoundingClientRect(), width = tip.offsetWidth;
-      var left = box.left - plot.left + box.width / 2 - width / 2;
-      tip.style.left = Math.max(0, Math.min(left, plot.width - width)) + "px";
+      var plot = tip.parentElement.getBoundingClientRect(), box = slot.getBoundingClientRect(), width = tip.offsetWidth + 6;
+      var right = box.right - plot.left + 6;        // next to the column, on the side where there is room
+      tip.style.left = (right + width <= plot.width ? right : box.left - plot.left - width) + "px";
       slot.classList.add("active");
     }
     function hide() {
@@ -87,9 +89,11 @@
     all(".chart-slot", function (slot) {
       slot.addEventListener("pointerenter", function () { show(slot); });
       slot.addEventListener("focus", function () { show(slot); });
-      slot.addEventListener("pointerleave", hide);
+      slot.addEventListener("pointerleave", function (e) { if (e.pointerType !== "touch") hide(); });
       slot.addEventListener("blur", hide);
     });
+    // a finger is gone as soon as it has tapped: the numbers stay until it taps somewhere else
+    document.addEventListener("pointerdown", function (e) { if (!e.target.closest(".chart-slot")) hide(); });
   }
 
   // ---- forms
@@ -98,11 +102,12 @@
     all("input[data-shows]", function (radio) {
       function update() {
         all('input[name="' + radio.name + '"][data-shows]', function (other) {
-          var target = document.querySelector(other.getAttribute("data-shows"));
-          target.classList.toggle("d-none", !other.checked);
-          target.querySelectorAll("input").forEach(function (input) {
-            input.disabled = !other.checked;
-            input.required = other.checked && input.hasAttribute("data-required");
+          all(other.getAttribute("data-shows"), function (target) {
+            target.classList.toggle("d-none", !other.checked);
+            target.querySelectorAll("input").forEach(function (input) {
+              input.disabled = !other.checked;
+              input.required = other.checked && input.hasAttribute("data-required");
+            });
           });
         });
       }
@@ -188,6 +193,9 @@
       });
     });
   }
+
+  // the browser's Back button may bring a page as it was: outdated, and with its buttons switched off
+  window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
 
   document.addEventListener("DOMContentLoaded", function () {
     all("[data-theme-set]", function (b) {

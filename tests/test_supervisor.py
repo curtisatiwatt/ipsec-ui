@@ -1,4 +1,5 @@
 """Process: daemons that are kept running. Tested with small shell scripts."""
+import pathlib
 import subprocess
 import threading
 import time
@@ -99,7 +100,31 @@ def test_a_configuration_that_fails_is_repeated(daemon):
     wait_for(lambda: len(calls) == 2)
 
 
+def alive(pid):
+    """Zombies are not: the test's container has nobody who picks them up."""
+    try:
+        return pathlib.Path("/proc/%s/stat" % pid).read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:
+        return False
+
+
+@pytest.mark.parametrize("end", ["crash", "stop"])
+def test_nothing_is_left_behind(daemon, tmp_path, end):
+    """nginx' workers would keep the port, for example, and the next nginx could not start."""
+    stubborn = "trap '' TERM; " if end == "stop" else ""        # it has to be forced
+    process = daemon(stubborn + "sleep 60 & echo child $!; wait")
+    process.start()
+    wait_for(lambda: any(t.startswith("child ") for t in texts(process)))
+    pid = next(t for t in texts(process) if t.startswith("child ")).split()[1]
+    assert alive(pid)
+    if end == "stop":
+        process.stop(timeout=0.3)
+    else:
+        process._child.kill()
+    wait_for(lambda: not alive(pid))
+
+
 def test_children_of_a_dead_daemon_do_not_delay_its_restart(daemon):
-    process = daemon("sleep 6 & exit 1")                    # the sleep keeps stdout open, like pppd does
+    process = daemon("trap '' TERM; sleep 6 & exit 1")      # the sleep keeps stdout open, like pppd does
     process.start()
     wait_for(lambda: any("exited (1)" in t for t in texts(process)), 4)

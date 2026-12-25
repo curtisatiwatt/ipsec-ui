@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ipsec-ui VERSION\n"
 "Report-Msgid-Bugs-To: https://github.com/curtisatiwatt/ipsec-ui/issues\n"
-"POT-Creation-Date: 2026-12-25 00:43+0000\n"
+"POT-Creation-Date: 2026-12-25 10:12+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -76,6 +76,12 @@ msgstr[1] ""
 #, python-format
 msgid "%(num)s device has its own setting."
 msgid_plural "%(num)s devices have their own setting."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)s device was disconnected, because its internet access would have stopped. It follows when it reconnects."
+msgid_plural "%(num)s devices were disconnected, because their internet access would have stopped. They follow when they reconnect."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -215,6 +221,9 @@ msgid "All services"
 msgstr ""
 
 msgid "Also allow traffic between the VPN and the LAN in the router's firewall, without NAT."
+msgstr ""
+
+msgid "Also the ID the router introduces itself with. Letters, digits and <code>. _ -</code>"
 msgstr ""
 
 msgid "Also the user name for the VPN. Letters, digits and <code>. _ @ -</code>"
@@ -364,7 +373,7 @@ msgstr ""
 msgid "Devices reach each other and the networks you add. Everything else, such as web browsing, goes straight to the internet as before. (Split tunnel)"
 msgstr ""
 
-msgid "Devices reach this server and the networks above, but not each other."
+msgid "Devices reach the networks above, but not each other."
 msgstr ""
 
 msgid "Devices still have the old address or name. Set them up again with a fresh download."
@@ -541,13 +550,16 @@ msgstr ""
 msgid "Login name"
 msgstr ""
 
-msgid "Login names are 2-32 letters, digits and . _ @ -"
+msgid "Login names are 2-32 letters, digits and . _ @ - and start with a letter or digit."
 msgstr ""
 
 msgid "Logs"
 msgstr ""
 
 msgid "Logs the user out at once. Devices they added stay as they are."
+msgstr ""
+
+msgid "Looks after people's devices, nothing else."
 msgstr ""
 
 msgid "Lost a phone? Disable that one device and nothing else changes. If two devices share a login, the one that connected last throws the other one out."
@@ -560,9 +572,6 @@ msgid "Make a link that sets this device up without logging in here. As a QR cod
 msgstr ""
 
 msgid "Make a new key? No L2TP device can connect until it has the new one."
-msgstr ""
-
-msgid "Manages devices, nothing else."
 msgstr ""
 
 msgid "May do everything."
@@ -579,6 +588,9 @@ msgid "More for %(name)s"
 msgstr ""
 
 msgid "My account"
+msgstr ""
+
+msgid "NAT traversal"
 msgstr ""
 
 msgid "Name"
@@ -658,7 +670,7 @@ msgstr ""
 msgid "One device, one login"
 msgstr ""
 
-msgid "Only administrators may open this page."
+msgid "Only administrators may do this."
 msgstr ""
 
 msgid "Only for routers that cannot do IKEv2. Switch it off if you have none: one service less to attack."
@@ -708,6 +720,9 @@ msgid "Phase 1 (IKE)"
 msgstr ""
 
 msgid "Phase 2 (ESP)"
+msgstr ""
+
+msgid "Point the phone's camera at this, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login."
 msgstr ""
 
 #, python-format
@@ -785,9 +800,6 @@ msgstr ""
 msgid "Saved. %(name)s follows when it reconnects."
 msgstr ""
 
-msgid "Scan this with the phone, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login."
-msgstr ""
-
 msgid "Search"
 msgstr ""
 
@@ -840,7 +852,13 @@ msgstr ""
 msgid "Site-to-site"
 msgstr ""
 
+msgid "Site-to-site routers, and what goes through the VPN"
+msgstr ""
+
 msgid "Sites"
+msgstr ""
+
+msgid "Somebody else was faster. Reload the page and look again."
 msgstr ""
 
 #, python-format
@@ -878,6 +896,9 @@ msgid "The VPN service is not answering. Is the container still starting?"
 msgstr ""
 
 msgid "The VPN service took too long to answer."
+msgstr ""
+
+msgid "The browser warns about the certificate first, because this server made it itself: continue."
 msgstr ""
 
 msgid "The connection is closed, and the device has to be set up again before it can come back."
@@ -967,7 +988,14 @@ msgstr ""
 msgid "This server in the VPN"
 msgstr ""
 
+#, python-format
+msgid "This server itself, for example for SSH: <code>%(address)s</code>"
+msgstr ""
+
 msgid "Three DNS servers at most."
+msgstr ""
+
+msgid "Three at most. L2TP devices get the first two."
 msgstr ""
 
 msgid "To connect everything behind a router, add it as a site-to-site router instead. For routers that only know L2TP, see the next tab."
@@ -1095,7 +1123,7 @@ msgstr ""
 msgid "from %(address)s"
 msgstr ""
 
-msgid "iPhone and iPad: open the file in Safari, then go to Settings → Profile Downloaded → Install. Mac: double-click the file, then open System Settings → General → Device Management."
+msgid "iPhone and iPad: open this page in Safari and allow the download, then open Settings → Profile Downloaded → Install. If that line is gone, look under General → VPN &amp; Device Management. Mac: double-click the file, then open System Settings → General → Device Management."
 msgstr ""
 
 msgid "import ca.crt"

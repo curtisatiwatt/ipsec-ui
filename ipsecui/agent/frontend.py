@@ -3,6 +3,7 @@
 Both run as the unprivileged user; the port is above 1024 on purpose.
 """
 import os
+import threading
 
 from .store import write_private
 from .supervisor import Process
@@ -100,6 +101,7 @@ class Frontend:
         self.gateway = gateway
         self.behind_proxy = behind_proxy
         self.certificate = certificate
+        self.lock = threading.Lock()            # two threads look after the certificate
         app = ["gunicorn", "--worker-class", "gthread", "--workers", "1", "--threads", "8", "--timeout", "120",
                "--worker-tmp-dir", self.run, "--bind", "unix:%s/app.sock" % self.run, "--umask", "0077",
                "--log-level", "warning", "ipsecui.web.app:create_app()"]
@@ -142,7 +144,9 @@ class Frontend:
     def refresh_certificate(self):
         """Called when our own certificate was renewed, and now and then for a supplied one."""
         try:
-            if self.copy_certificate() and self.nginx.running:
+            with self.lock:
+                changed = self.copy_certificate()
+            if changed and self.nginx.running:
                 self.log.write("agent", "new certificate for the panel")
                 self.nginx.reload()         # open requests finish on the old one
         except OSError as exc:

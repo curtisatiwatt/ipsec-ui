@@ -35,7 +35,8 @@ class Engine:
         self.run_dir = run_dir
         self.private_dir = os.path.join(run_dir, "private")
         os.makedirs(self.private_dir, mode=0o700, exist_ok=True)
-        self.lock = threading.RLock()
+        self.lock = threading.RLock()           # one change at a time
+        self.stats_lock = threading.Lock()      # last_seen and traffic
 
         try:
             self.plan = Plan(environ.get("VPN_PREFIX") or DEFAULT_PREFIX)
@@ -72,7 +73,7 @@ class Engine:
                 cfg["host"] = self.env_host
         cfg = self.store.data
         for net in cfg["networks"] + self._lans(cfg):
-            if ipaddress.ip_network(net).overlaps(self.plan.net):
+            if ipaddress.ip_network(net).overlaps(self.plan.net) and not self._on_this_machine(net):
                 self.log.write("agent", "warning: %s cannot be reached any more, because the VPN's own addresses "
                                         "are in %s now" % (net, self.plan.net))
         if self.pki.ensure_ca():
@@ -87,13 +88,14 @@ class Engine:
 
     def _certificates(self):
         """Issue or renew what is missing or about to expire -> True if anything changed."""
-        host = self.store.data["host"]
-        changed = bool(host) and self.pki.ensure_leaf("server", [host])
-        panel = ([host] if host else []) + [self.plan.gateway, "localhost", "127.0.0.1"]
-        if self.pki.ensure_leaf("panel", panel):
-            self.on_certificate()
-            changed = True
-        return changed
+        with self.lock:
+            host = self.store.data["host"]
+            changed = bool(host) and self.pki.ensure_leaf("server", [host])
+            panel = ([host] if host else []) + [self.plan.gateway, "localhost", "127.0.0.1"]
+            if self.pki.ensure_leaf("panel", panel):
+                self.on_certificate()
+                changed = True
+            return changed
 
     def upkeep(self, stop):
         """Background loop: traffic samples, dynamic DNS, certificate renewal."""
@@ -127,9 +129,21 @@ class Engine:
         sites = {n: d for n, d in enabled.items() if d["kind"] == "site"}
         return clients, sites
 
-    def _lans(self, cfg, except_for=None):
+    @staticmethod
+    def _lans(cfg, disabled=False, except_for=None):
+        """The networks behind site-to-site routers."""
         return [lan for name, d in sorted(cfg["devices"].items())
-                if d["kind"] == "site" and not d["disabled"] and name != except_for for lan in d["lan"]]
+                if d["kind"] == "site" and d["disabled"] == disabled and name != except_for for lan in d["lan"]]
+
+    def _on_this_machine(self, net):
+        """Docker's network belongs to the VPN's range, but devices only get there when a network in the
+        settings says so."""
+        return ipaddress.ip_network(net).subnet_of(self.plan.docker)
+
+    def _reach(self, cfg, except_for=None):
+        """All there is to reach through the VPN, seen from a device or from the router `except_for`."""
+        return [str(self.plan.net), *(n for n in cfg["networks"] if not self._on_this_machine(n)),
+                *self._lans(cfg, except_for=except_for)]
 
     @staticmethod
     def _mode(cfg, device):
@@ -138,15 +152,14 @@ class Engine:
 
     def _routes(self, cfg, mode):
         """The subnets devices send through the VPN."""
-        if mode == "full":
-            return ["0.0.0.0/0"]
-        return [str(self.plan.net)] + cfg["networks"] + self._lans(cfg)
+        return ["0.0.0.0/0"] if mode == "full" else self._reach(cfg)
 
     def routes_for(self, address):
         """What the device with this address sends through the VPN; [] if there is no such device."""
         cfg = self.store.snapshot()
-        return next((self._routes(cfg, self._mode(cfg, d)) for d in cfg["devices"].values()
-                     if d["kind"] == "client" and self.plan.ikev2_address(d["number"]) == address), [])
+        clients, _ = self._by_kind(cfg)
+        return next((self._routes(cfg, self._mode(cfg, d)) for d in clients.values()
+                     if self.plan.ikev2_address(d["number"]) == address), [])
 
     @staticmethod
     def _dns(cfg, mode):
@@ -175,7 +188,7 @@ class Engine:
                 devices={n: {"password": d["password"], "mode": self._mode(cfg, d)} for n, d in clients.items()},
                 sites={n: {"key": d["key"], "lan": d["lan"],
                            "server_id": site_server_id(host, names.is_ip(host)),
-                           "reach": [str(self.plan.net)] + cfg["networks"] + self._lans(cfg, except_for=n)}
+                           "reach": self._reach(cfg, except_for=n)}
                        for n, d in sites.items()},
                 # clients that check the server's identity expect the address they dialled. Never the
                 # host name: see site_server_id()
@@ -185,7 +198,7 @@ class Engine:
     def _write_l2tp(self):
         cfg = self.store.snapshot()
         clients, _ = self._by_kind(cfg)
-        self.l2tp.write({n: (d["number"], d["password"]) for n, d in clients.items()}, self._dns(cfg, cfg["mode"]))
+        self.l2tp.write({n: (d["number"], d["password"], self._dns(cfg, self._mode(cfg, d))) for n, d in clients.items()})
 
     def _apply_firewall(self):
         cfg = self.store.snapshot()
@@ -193,14 +206,13 @@ class Engine:
                if d["kind"] == "client" and self._mode(cfg, d) != cfg["mode"]
                for address in (self.plan.ikev2_address(d["number"]), self.plan.l2tp_address(d["number"]))}
         self.firewall.apply(self.plan, mode=cfg["mode"], own=own, networks=cfg["networks"],
-                            sites=self._lans(cfg), isolate=cfg["isolate"])
+                            sites=self._lans(cfg), locked=self._lans(cfg, disabled=True), isolate=cfg["isolate"])
 
-    def _apply(self, firewall=False):
+    def _apply(self):
         """After a configuration change -> None, or the error to report once the rest is done:
         when strongSwan is down, the change is saved and gets loaded as soon as it is back."""
         self._write_l2tp()
-        if firewall:
-            self._apply_firewall()
+        self._apply_firewall()
         try:
             self.sync()
             return None
@@ -240,6 +252,7 @@ class Engine:
         return sorted(result, key=lambda s: -s["seconds"])
 
     def _kick(self, session, everyone):
+        """Close one connection."""
         if session["kind"] != "l2tp":
             self.swan.terminate(session["id"])
             return
@@ -257,6 +270,17 @@ class Engine:
             self._kick(session, everyone)
         return len(mine)
 
+    def _kick_stranded(self):
+        """Devices that send everything here although most of it is no longer forwarded. They would go on
+        until they connect again, and no VPN is better than no internet. Not over L2TP: there the router
+        decides what it sends, and a new connection would change nothing."""
+        cfg = self.store.snapshot()
+        stranded = [s for s in self._sessions() if s.get("everything") and s["device"] in cfg["devices"]
+                    and self._mode(cfg, cfg["devices"][s["device"]]) != "full"]
+        for session in stranded:
+            self.swan.terminate(session["id"])
+        return len(stranded)
+
     def session_kick(self, id, kind):
         everyone = self._sessions()
         for session in everyone:
@@ -268,7 +292,7 @@ class Engine:
     # ------------------------------------------------------------------ traffic and last seen
     def _sample(self, record=False):
         now, rx, tx = int(time.time()), 0, 0
-        seen = {}
+        seen, last_seen = {}, {}
         for s in self._sessions():
             key = (s["kind"], s["id"])
             old_rx, old_tx = self._counters.get(key, (0, 0))
@@ -277,14 +301,16 @@ class Engine:
             rx += s["rx"] - old_rx if s["rx"] >= old_rx else s["rx"]
             tx += s["tx"] - old_tx if s["tx"] >= old_tx else s["tx"]
             if s["device"]:
-                self.last_seen[s["device"]] = {"time": now, "remote": s["remote"]}
+                last_seen[s["device"]] = {"time": now, "remote": s["remote"]}
         self._counters = seen
-        if not self.traffic:
-            self.traffic.append([now, 0, 0])
-        self.traffic[-1][1] += rx
-        self.traffic[-1][2] += tx
-        if record:
-            self.traffic.append([now, 0, 0])
+        with self.stats_lock:
+            self.last_seen.update(last_seen)
+            if not self.traffic:
+                self.traffic.append([now, 0, 0])
+            self.traffic[-1][1] += rx
+            self.traffic[-1][2] += tx
+            if record:
+                self.traffic.append([now, 0, 0])
 
     def _load_stats(self):
         try:
@@ -294,9 +320,10 @@ class Engine:
             return {}
 
     def save_stats(self):
-        known = self.store.data["devices"]
-        self.last_seen = {n: v for n, v in self.last_seen.items() if n in known}
-        write_private(self.stats_file, json.dumps({"last_seen": self.last_seen}))
+        known = self.store.snapshot()["devices"]
+        with self.stats_lock:
+            self.last_seen = {n: v for n, v in self.last_seen.items() if n in known}
+            write_private(self.stats_file, json.dumps({"last_seen": self.last_seen}))
 
     # ================================================================== status
     def info(self, device=None):
@@ -322,8 +349,7 @@ class Engine:
             "site_server_id": site_server_id(host, names.is_ip(host)),
             "ca_name": self.pki.ca_name(),
             "nets": {"vpn": str(self.plan.net), "ikev2": str(self.plan.ikev2), "l2tp": str(self.plan.l2tp),
-                     "docker": str(self.plan.docker), "gateway": self.plan.gateway,
-                     "l2tp_gateway": self.plan.l2tp_gateway, "host": str(self.plan.docker[1])},
+                     "gateway": self.plan.gateway, "machine": str(self.plan.docker[1])},
         }
 
     def ca(self):
@@ -349,6 +375,8 @@ class Engine:
     def state(self):
         devices = self.device_list()
         now = int(time.time())
+        with self.stats_lock:
+            traffic = [list(t) for t in self.traffic]
         return {
             "info": self.info(),
             "now": now,
@@ -357,7 +385,7 @@ class Engine:
             "sessions": self._sessions(),
             "devices": devices,
             "capacity": {"used": sum(d["kind"] == "client" for d in devices), "size": LAST - FIRST + 1},
-            "traffic": [list(t) for t in self.traffic] + [[now, 0, 0]],
+            "traffic": traffic + [[now, 0, 0]],
             "certificate_expires": self.pki.expires("server") if self.store.data["host"] else 0,
         }
 
@@ -405,7 +433,7 @@ class Engine:
             result["psk"] = cfg["l2tp"]["psk"]
         else:
             result["key"] = device["key"]
-            result["reach"] = [str(self.plan.net)] + cfg["networks"] + self._lans(cfg, except_for=name)
+            result["reach"] = self._reach(cfg, except_for=name)
         result["sessions"] = [s for s in self._sessions() if s["device"] == name]
         result["info"] = self.info(device)
         return result
@@ -463,7 +491,7 @@ class Engine:
                 else:
                     raise ApiError("bad_kind")
                 cfg["devices"][name] = device
-            problem = self._apply(firewall=kind == "site" or bool(mode))
+            problem = self._apply()
         return self._report(problem, **self.device_get(name))
 
     def device_update(self, name, note=None, lan=None, mode=None):
@@ -481,8 +509,9 @@ class Engine:
                 if lan is not None and device["kind"] == "site":
                     before, device["lan"] = device["lan"], self._check_lan(cfg, lan, name)
                     moved = before != device["lan"]
-            problem = self._apply(firewall=True) if moved or switched else None
-        return self._report(problem, kicked=self._kick_device(name) if moved else 0, moved=moved, switched=switched)
+            problem = self._apply() if moved or switched else None
+        kicked = self._kick_device(name) if moved else self._kick_stranded() if switched else 0
+        return self._report(problem, kicked=kicked, moved=moved, switched=switched)
 
     def device_password(self, name, password=""):
         if password and not names.valid_password(password):
@@ -508,21 +537,21 @@ class Engine:
             with self.store.edit() as cfg:
                 device = self._find(cfg, name)
                 device["disabled"] = disabled
-            problem = self._apply(firewall=device["kind"] == "site")
+            problem = self._apply()
         return self._report(problem, kicked=self._kick_device(name) if disabled else 0)
 
     def device_delete(self, name):
         with self.lock:
             with self.store.edit() as cfg:
-                kind = self._find(cfg, name)["kind"]
+                self._find(cfg, name)
                 del cfg["devices"][name]
-            problem = self._apply(firewall=kind == "site")
+            problem = self._apply()
         return self._report(problem, kicked=self._kick_device(name))
 
     # ================================================================== settings
     def settings_update(self, **values):
-        """host, vpn_name, mode, networks, dns, isolate, l2tp -> {"changed": what devices notice of
-        it: "address", "mode", "routes" or ""}"""
+        """host, vpn_name, mode, networks, dns, isolate, l2tp -> {"changed": what devices notice of it, a
+        list of "address", "mode" and "routes", "kicked": how many of them had to be disconnected}"""
         with self.lock:
             with self.store.edit() as cfg:
                 before = self._device_facing(cfg)
@@ -533,11 +562,11 @@ class Engine:
                     setter(cfg, value)
                 after = self._device_facing(cfg)
             self._certificates()
-            problem = self._apply(firewall=True)
+            problem = self._apply()
             self.switch_l2tp()
         first_setup = not before["address"][0]
-        changed = next((what for what in before if before[what] != after[what] and not first_setup), "")
-        return self._report(problem, changed=changed)
+        changed = [what for what in before if before[what] != after[what] and not first_setup]
+        return self._report(problem, changed=changed, kicked=self._kick_stranded())
 
     def _device_facing(self, cfg):
         return {"address": (cfg["host"], cfg["vpn_name"]), "mode": cfg["mode"], "routes": self._routes(cfg, "split")}
@@ -566,9 +595,10 @@ class Engine:
 
     def _set_networks(self, cfg, value):
         nets = self._parse_networks(value)
-        self._check_overlap(nets, [(self.plan.net, self.plan.prefix + ".x.x (VPN)")] + [
-            (ipaddress.ip_network(lan), "%s (%s)" % (lan, name))
-            for name, d in cfg["devices"].items() for lan in d.get("lan", [])])
+        self._check_overlap([n for n in nets if not self._on_this_machine(n)],
+                            [(self.plan.net, self.plan.prefix + ".x.x (VPN)")] + [
+                                (ipaddress.ip_network(lan), "%s (%s)" % (lan, name))
+                                for name, d in cfg["devices"].items() for lan in d.get("lan", [])])
         cfg["networks"] = [str(n) for n in nets]
 
     def _set_dns(self, cfg, value):

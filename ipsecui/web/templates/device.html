@@ -61,6 +61,7 @@
     <div class="card mb-3">
       <div class="card-header"><h3 class="card-title">{{ icon('route') }}{{ _('What goes through the VPN') }}</h3></div>
       <div class="card-body">
+        {% if not is_admin %}{{ mode_name(info.mode) }}{% else %}
         <form method="post" action="{{ url_for('devices.mode', name=d.name) }}" data-autosubmit>{{ csrf() }}
           <select class="form-select" name="mode" aria-label="{{ _('What goes through the VPN') }}">
             <option value=""{{ ' selected' if not d.own_mode }}>{{ _('As for everybody: %(mode)s', mode=mode_name(info.general_mode)) }}</option>
@@ -68,6 +69,7 @@
           </select>
           <noscript><button class="btn btn-sm mt-2">{{ _('Save') }}</button></noscript>
         </form>
+        {% endif %}
       </div>
     </div>
     {% endif %}
@@ -120,9 +122,10 @@
         <div class="d-flex flex-wrap gap-3 align-items-center">
           {% if link_qr %}<div class="qr" role="img" aria-label="{{ _('QR code of the link') }}">{{ link_qr }}</div>{% endif %}
           <div class="flex-fill link-side">
-            <p class="small mb-2">{{ _('Scan this with the phone, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login.') }}</p>
+            <p class="small mb-2">{{ _('Point the phone\'s camera at this, or send the link to whoever uses the device. It opens a page with the files and the steps, without a login.') }}</p>
             {{ copy_field(link_url, 'f-link') }}
             <div class="small text-secondary mt-2">{{ _('Works until %(time)s. Anyone who has the link can connect as this device.', time=link_expires|datetime) }}</div>
+            {% if self_signed %}<div class="small text-secondary">{{ _('The browser warns about the certificate first, because this server made it itself: continue.') }}</div>{% endif %}
             {% if link_host %}<div class="small text-danger mt-2">{{ _('The link begins with %(host)s, because that is how you opened this page. It only works for devices that can reach that address.', host=link_host) }}</div>{% endif %}
           </div>
         </div>

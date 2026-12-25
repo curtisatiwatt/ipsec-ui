@@ -1,4 +1,5 @@
 """Starts the daemons, restarts them when they die and collects what they print."""
+import contextlib
 import os
 import signal
 import subprocess
@@ -53,7 +54,7 @@ class Process:
                 try:
                     child.wait(timeout)
                 except subprocess.TimeoutExpired:
-                    child.kill()
+                    self._signal_group(child, signal.SIGKILL)
             self._thread.join(5)
             self._stop = None
 
@@ -66,6 +67,12 @@ class Process:
         """Ask the process to read its files again (SIGHUP) without dropping anything."""
         if self.running:
             self._child.send_signal(signal.SIGHUP)
+
+    @staticmethod
+    def _signal_group(child, number):
+        """To the process and those it started: each one began a session of its own, see _launch()."""
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(child.pid, number)
 
     # ------------------------------------------------------------------ in the thread
     def _keep_running(self, stop, tried):
@@ -87,6 +94,8 @@ class Process:
                 reader = threading.Thread(target=self._read, args=(child.stdout,), daemon=True)
                 reader.start()
                 problem = "exited (%s)" % child.wait()
+                # after a crash, nginx' workers would keep the port and pppd its sessions
+                self._signal_group(child, signal.SIGTERM)
                 reader.join(1)                      # its last words; children of its own may keep the pipe open
                 self.since = 0
             tried.set()

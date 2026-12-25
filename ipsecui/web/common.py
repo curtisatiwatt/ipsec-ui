@@ -9,7 +9,7 @@ from flask import Response, abort, current_app, flash, g, request
 from markupsafe import Markup
 
 from .. import names
-from .i18n import _
+from .i18n import _, ngettext
 
 
 def call(cmd, **args):
@@ -17,9 +17,9 @@ def call(cmd, **args):
     return current_app.agent.call(cmd, **args)
 
 
-def bad_request(text):
+def refuse(text):
     g.error_text = text
-    abort(400)
+    abort(403)
 
 
 def download(data, filename, mimetype):
@@ -51,15 +51,25 @@ def mode_name(mode):
     return {"full": _("Everything"), "split": _("Only the VPN itself")}[mode]
 
 
-def tell_about_networks(but=""):
-    """The networks in the VPN have changed. Who has to do something about it? `but`: the router whose
-    network it is."""
+def tell_about_kicked(count):
+    """These devices sent everything through the VPN, and may no longer."""
+    if count:
+        flash(ngettext("%(num)s device was disconnected, because its internet access would have stopped. "
+                       "It follows when it reconnects.",
+                       "%(num)s devices were disconnected, because their internet access would have stopped. "
+                       "They follow when they reconnect.", count), "warn")
+
+
+def tell_about_routes(mode=False, networks=True, but=""):
+    """What goes through the VPN has changed: the `mode`, the `networks` or both. Who has to do something
+    about it? `but`: the router whose network it is."""
     state = call("state")
     active = [d for d in state["devices"] if not d["disabled"] and d["name"] != but]
-    if any(d["kind"] == "client" and (d["own_mode"] or state["info"]["mode"]) == "split" for d in active):
+    split = any(d["kind"] == "client" and (d["own_mode"] or state["info"]["mode"]) == "split" for d in active)
+    if mode or networks and split:
         flash(_("Devices learn about this when they reconnect."), "warn")
     routers = [d["name"] for d in active if d["kind"] == "site"]
-    if routers:
+    if networks and routers:
         flash(_("Add the network to the remote subnets of the other site-to-site routers as well: %(names)s.",
                 names=", ".join(routers)), "warn")
 
@@ -67,3 +77,12 @@ def tell_about_networks(but=""):
 def panel_port():
     """The published port. PANEL_PORT may carry an address: 127.0.0.1:9500"""
     return (os.environ.get("PANEL_PORT") or "9500").rsplit(":", 1)[-1]
+
+
+def behind_proxy():
+    return names.switched_on(os.environ.get("BEHIND_PROXY"))
+
+
+def self_signed():
+    """Whether browsers warn about the panel's certificate"""
+    return not behind_proxy() and not os.environ.get("PANEL_CERT")

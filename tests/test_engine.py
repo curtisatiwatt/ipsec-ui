@@ -17,8 +17,9 @@ def refused(code, call, *args, **kwargs):
     return info.value
 
 
-def session(ident, kind, device, remote="198.51.100.1", rx=0, tx=0):
-    return {"id": ident, "kind": kind, "device": device, "address": "", "remote": remote, "seconds": 60, "cipher": "AES", "rx": rx, "tx": tx}
+def session(ident, kind, device, remote="198.51.100.1", rx=0, tx=0, everything=False):
+    return {"id": ident, "kind": kind, "device": device, "address": "", "remote": remote, "seconds": 60, "cipher": "AES", "rx": rx, "tx": tx,
+            "everything": everything}
 
 
 # ------------------------------------------------------------------ devices
@@ -140,7 +141,7 @@ def test_traffic_counts_differences(server):
 def test_full_and_split_tunnel(server):
     assert server.info()["mode"] == "full" and server.info()["routes"] == ["0.0.0.0/0"]       # like most VPN servers
     assert server.info()["push_dns"] == ["1.1.1.1", "9.9.9.9"]
-    assert server.settings_update(mode="split") == {"changed": "mode"}
+    assert server.settings_update(mode="split") == {"changed": ["mode"], "kicked": 0}
     assert server.swan.loaded["mode"] == "split" and server.info()["routes"] == ["10.86.0.0/16"]
     assert server.info()["push_dns"] == []
     server.settings_update(dns="192.168.1.1")
@@ -174,9 +175,67 @@ def test_first_mode_from_the_environment(tmp_path):
 
 
 def test_what_devices_notice(server):
-    assert server.settings_update(networks="192.168.1.0/24") == {"changed": "routes"}
-    assert server.settings_update(networks="192.168.1.0/24", dns="1.1.1.1", isolate=True) == {"changed": ""}
-    assert server.settings_update(vpn_name="Acme VPN") == {"changed": "address"}
+    assert server.settings_update(networks="192.168.1.0/24")["changed"] == ["routes"]
+    assert server.settings_update(networks="192.168.1.0/24", dns="1.1.1.1", isolate=True)["changed"] == []
+    assert server.settings_update(vpn_name="Acme VPN")["changed"] == ["address"]
+    assert server.settings_update(mode="split", networks="")["changed"] == ["mode", "routes"]
+
+
+def test_nobody_is_left_without_internet(server):
+    """Devices send everything through the VPN until they connect again, even if it is no longer forwarded."""
+    for name in ("phone", "pc", "tablet", "old", "router"):
+        server.device_add(name)
+    server.device_update("tablet", mode="full")
+    server.swan.connected = [session(name, "ikev2", name, everything=True) for name in ("phone", "pc", "tablet")]
+    server.swan.connected.append(session("old", "ikev2", "old"))                    # connected when it was a split tunnel
+    server.l2tp.sessions = lambda: [dict(session("ppp0", "l2tp", "router"), pid=1)]
+    assert server.device_update("pc", note="new")["kicked"] == 0
+    assert server.device_update("pc", mode="split")["kicked"] == 1 and server.swan.terminated == ["pc"]
+    assert server.settings_update(mode="split")["kicked"] == 1 and server.swan.terminated == ["pc", "phone"]
+    assert server.settings_update(mode="full")["kicked"] == 0                       # the others lose nothing
+
+
+def test_the_next_owner_of_an_address(server):
+    """gets nothing of what the firewall knew about the last one."""
+    seen = {}
+    server.firewall.apply = lambda plan, **settings: seen.update(settings)
+    server.settings_update(mode="split")
+    server.device_add("alice", mode="full")
+    assert seen["own"] == {"10.86.1.10": "full", "10.86.2.10": "full"}
+    server.device_delete("alice")
+    assert server.device_add("bob")["ikev2_address"] == "10.86.1.10" and seen["own"] == {}
+
+
+def test_a_disabled_site(server):
+    seen = {}
+    server.firewall.apply = lambda plan, **settings: seen.update(settings)
+    server.device_add("depot", kind="site", lan="192.168.50.0/24")
+    assert (seen["sites"], seen["locked"]) == (["192.168.50.0/24"], [])
+    server.device_disable("depot")
+    assert (seen["sites"], seen["locked"]) == ([], ["192.168.50.0/24"])
+
+
+def test_the_machine_itself_as_a_network(server):
+    server.settings_update(mode="split", networks="10.86.0.1/32 192.168.1.0/24")
+    assert server.info()["networks"] == ["10.86.0.1/32", "192.168.1.0/24"]
+    assert server.info()["routes"] == ["10.86.0.0/16", "192.168.1.0/24"]            # it is in the first one
+    assert server.device_add("depot", kind="site", lan="192.168.50.0/24")["reach"] == ["10.86.0.0/16", "192.168.1.0/24"]
+    for net in ("10.86.0.0/16", "10.86.0.0/23", "10.86.1.5/32"):
+        refused("overlap", server.settings_update, networks=net)
+
+
+def test_name_servers_over_l2tp(server):
+    """The shared options file cannot tell one device from another."""
+    server.settings_update(dns="192.168.1.1 192.168.1.2 192.168.1.3")
+    server.device_add("shop", password="secret-one")
+    server.settings_update(dns="")
+    server.device_add("depot", password="secret-two", mode="split")
+    with open(server.l2tp.secrets) as fh:
+        assert fh.read() == ('"shop" * "secret-one" 10.86.2.10 -- ms-dns 1.1.1.1 ms-dns 9.9.9.9\n'
+                             '"depot" * "secret-two" 10.86.2.11 --\n')
+    server.settings_update(dns="192.168.1.1 192.168.1.2 192.168.1.3")
+    with open(server.l2tp.secrets) as fh:
+        assert fh.read().count("-- ms-dns 192.168.1.1 ms-dns 192.168.1.2\n") == 2
 
 
 def test_changes_are_complete_even_without_strongswan(server):
@@ -254,6 +313,15 @@ def test_certificates(server):
     server.settings_update(host="203.0.113.10")
     assert "IP Address:203.0.113.10" in openssl("x509", "-in", server.pki.path("server.crt"), "-noout", "-ext", "subjectAltName")
     openssl("verify", "-CAfile", server.pki.ca_crt, server.pki.path("server.crt"), server.pki.path("panel.crt"))
+
+
+def test_half_a_backup(server):
+    """A certificate without its key is of no use."""
+    first = server.pki.read("server.crt")
+    server.pki.ensure_leaf("other", ["vpn.example.com"])
+    os.replace(server.pki.path("other.key"), server.pki.path("server.key"))
+    assert server.pki.ensure_leaf("server", ["vpn.example.com"]) and server.pki.read("server.crt") != first
+    assert not server.pki.ensure_leaf("server", ["vpn.example.com"])
 
 
 def test_leases_survive_a_second_login(tmp_path):

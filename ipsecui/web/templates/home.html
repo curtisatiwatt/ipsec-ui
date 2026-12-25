@@ -9,8 +9,7 @@
 {% endblock %}
 {% block body %}
 {%- set sessions = state.sessions %}
-{%- set active_devices = state.devices|rejectattr('disabled')|list|length %}
-{%- set disabled = state.devices|length - active_devices %}
+{%- set disabled = state.devices|selectattr('disabled')|list|length %}
 {%- set since = services.strongswan.since %}
 {%- set trouble = state.services|selectattr('state', 'in', ['stopped', 'unavailable'])|list %}
 <div class="row row-deck row-cards">
@@ -25,7 +24,7 @@
   {%- endmacro %}
   {{ tile(_('Connected now'), 'plug', 'primary', sessions|length,
           'IKEv2 %d · L2TP %d · %s %d'|format(sessions|selectattr('kind', 'equalto', 'ikev2')|list|length, sessions|selectattr('kind', 'in', ['l2tp', 'l2tp-pending'])|list|length, _('Sites'), sessions|selectattr('kind', 'equalto', 'site')|list|length)) }}
-  {{ tile(_('Devices'), 'devices', 'green', active_devices, ngettext('%(num)s disabled', '%(num)s disabled', disabled) if disabled else _('all of them active')) }}
+  {{ tile(_('Devices'), 'devices', 'green', state.devices|length, ngettext('%(num)s disabled', '%(num)s disabled', disabled) if disabled else _('all of them active')) }}
   {{ tile(_('Traffic, 24 hours'), 'transfer', 'azure', (traffic.rx + traffic.tx)|size, _('received %(rx)s · sent %(tx)s', rx=traffic.rx|size, tx=traffic.tx|size)) }}
   {{ tile(_('VPN running for'), 'clock', 'orange', (state.now - since)|duration if since else '—', _('strongSwan %(version)s', version=state.strongswan) if since else _('strongSwan is not running')) }}
 
@@ -54,8 +53,8 @@
             <noscript><button class="btn btn-sm mt-2">{{ _('Save') }}</button></noscript>
           </form>
           {%- set own = state.devices|selectattr('own_mode')|rejectattr('own_mode', 'equalto', info.mode)|list|length %}
-          <div class="text-secondary small mt-2">{{ _('One click changes it for everybody. Devices follow when they reconnect.') }}
-            {% if own %}{{ ngettext('%(num)s device has its own setting.', '%(num)s devices have their own setting.', own) }}{% else %}{{ _('A single device can differ: choose it on its page.') }}{% endif %}</div>
+          <div class="text-secondary small mt-2">{{ sentences(_('One click changes it for everybody. Devices follow when they reconnect.'),
+            ngettext('%(num)s device has its own setting.', '%(num)s devices have their own setting.', own) if own else _('A single device can differ: choose it on its page.')) }}</div>
         </div>
       </div>
 
